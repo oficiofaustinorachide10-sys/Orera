@@ -1,0 +1,6 @@
+{
+  "name": "ORERA — Associação Rede de Raparigas em Acção",
+  "description": "Plataforma institucional, canal confidencial de pedidos de socorro contra a violência, gestão de membros, cartão digital, projectos e área de parceiros da ORERA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
