@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { authFetch, hasActiveAuthSession, subscribeAuthChanges } from './lib/authClient';
+import {
+  authFetch,
+  hasActiveAuthSession,
+  isEmbeddedPreview,
+  signInWithGoogleDirectRedirect,
+  subscribeAuthChanges,
+} from './lib/authClient';
 import { AdminWorkspace } from './components/AdminWorkspace';
 import { AuthModal } from './components/AuthModal';
 import { CardVerifyView } from './components/CardVerifyView';
@@ -97,24 +103,37 @@ export default function App() {
     }
   }, []);
 
+  const refreshInFlightRef = useRef<Promise<void> | null>(null);
+
   const refreshSession = useCallback(async () => {
-    const signedIn = await hasActiveAuthSession();
-    if (!signedIn) {
-      setSession(null);
-      setNotifications([]);
-      setUnreadCount(0);
-      return;
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
     }
-    try {
-      const res = await authFetch('/api/me');
-      if (res.ok) {
-        const data = (await res.json()) as SessionData;
-        setSession(data);
-        await Promise.all([refreshNotifications(), fetchPublicBootstrap()]);
+
+    const task = (async () => {
+      const signedIn = await hasActiveAuthSession();
+      if (!signedIn) {
+        setSession(null);
+        setNotifications([]);
+        setUnreadCount(0);
+        return;
       }
-    } catch (err) {
-      console.error('Session refresh failed:', err);
-    }
+      try {
+        const res = await authFetch('/api/me');
+        if (res.ok) {
+          const data = (await res.json()) as SessionData;
+          setSession(data);
+          await Promise.all([refreshNotifications(), fetchPublicBootstrap()]);
+        }
+      } catch (err) {
+        console.error('Session refresh failed:', err);
+      }
+    })().finally(() => {
+      refreshInFlightRef.current = null;
+    });
+
+    refreshInFlightRef.current = task;
+    return task;
   }, [fetchPublicBootstrap, refreshNotifications]);
 
   useEffect(() => {
@@ -146,6 +165,24 @@ export default function App() {
     });
     return () => unsub();
   }, [refreshSession]);
+
+  // If opened in a top-level tab with ?auth=google, launch direct redirect login automatically
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('auth') !== 'google') return;
+    url.searchParams.delete('auth');
+    window.history.replaceState(null, '', url.toString());
+
+    if (!isEmbeddedPreview()) {
+      void hasActiveAuthSession().then((signedIn) => {
+        if (!signedIn) {
+          void signInWithGoogleDirectRedirect().catch(() => {
+            setAuthOpen(true);
+          });
+        }
+      });
+    }
+  }, []);
 
   // Periodically check for new event update notifications while signed in
   useEffect(() => {

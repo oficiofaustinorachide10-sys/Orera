@@ -25,20 +25,40 @@ if (isSupabaseConfigured) {
 
 export const supabase = client;
 
-export async function signInWithGoogleSupabase(): Promise<void> {
+function isInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export type SupabaseGoogleSignInResult =
+  | { status: 'signed-in' }
+  | { status: 'redirecting' }
+  | { status: 'needs-new-tab'; redirectUrl: string };
+
+export async function signInWithGoogleSupabase(): Promise<SupabaseGoogleSignInResult> {
   if (!supabase) {
     throw new Error(
       'Supabase Auth não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente.',
     );
   }
-  const basePath = import.meta.env.BASE_URL || '/';
-  const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
-  const redirectTo = `${window.location.origin}${normalizedBase}`;
 
-  const { error } = await supabase.auth.signInWithOAuth({
+  const existing = await getSupabaseSession();
+  if (existing) {
+    return { status: 'signed-in' };
+  }
+
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const inIframe = isInIframe();
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo,
+      skipBrowserRedirect: inIframe,
       queryParams: {
         access_type: 'offline',
         prompt: 'select_account',
@@ -49,6 +69,12 @@ export async function signInWithGoogleSupabase(): Promise<void> {
   if (error) {
     throw error;
   }
+
+  if (inIframe && data?.url) {
+    return { status: 'needs-new-tab', redirectUrl: data.url };
+  }
+
+  return { status: 'redirecting' };
 }
 
 export async function getSupabaseSession(): Promise<Session | null> {

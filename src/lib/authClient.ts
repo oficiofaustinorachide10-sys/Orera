@@ -1,8 +1,11 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   auth as firebaseAuth,
+  isRunningInIframe,
   logOut as logOutFirebase,
   signInWithGoogle as signInWithGoogleFirebase,
+  signInWithGoogleRedirect as signInWithGoogleRedirectFirebase,
+  waitForRedirectSignIn,
 } from './firebase';
 import {
   getSupabaseAccessToken,
@@ -16,12 +19,111 @@ export const activeGoogleAuthProvider: 'supabase' | 'firebase-fallback' = isSupa
   ? 'supabase'
   : 'firebase-fallback';
 
-export async function signInWithGoogle(): Promise<void> {
+export type GoogleAuthOutcome =
+  | { status: 'signed-in' }
+  | { status: 'redirecting' }
+  | { status: 'needs-new-tab'; redirectUrl: string };
+
+export function getDirectGoogleAuthUrl(): string {
+  if (typeof window === 'undefined') return '?auth=google';
+  const url = new URL(window.location.href);
+  url.searchParams.set('auth', 'google');
+  return url.toString();
+}
+
+export function signInWithGoogle(): Promise<GoogleAuthOutcome> {
+  if (isSupabaseConfigured && supabase) {
+    return signInWithGoogleSupabase();
+  }
+  return signInWithGoogleFirebase().then((res) =>
+    res.status === 'needs-new-tab'
+      ? { status: 'needs-new-tab', redirectUrl: getDirectGoogleAuthUrl() }
+      : res,
+  );
+}
+
+export async function signInWithGoogleDirectRedirect(): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     await signInWithGoogleSupabase();
     return;
   }
-  await signInWithGoogleFirebase();
+  await signInWithGoogleRedirectFirebase();
+}
+
+export function isEmbeddedPreview(): boolean {
+  return isRunningInIframe();
+}
+
+export function formatGoogleAuthError(err: unknown): {
+  message: string;
+  canRetryRedirect: boolean;
+  suggestNewTab: boolean;
+} {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const rawMessage =
+    typeof err === 'object' && err !== null && 'message' in err
+      ? String((err as { message?: unknown }).message || '')
+      : '';
+
+  if (code === 'auth/popup-closed-by-user') {
+    return {
+      message:
+        'A janela de autenticação Google foi fechada antes de concluir. Clique novamente em Continuar com Conta Google.',
+      canRetryRedirect: !isRunningInIframe(),
+      suggestNewTab: isRunningInIframe(),
+    };
+  }
+
+  if (code === 'auth/cancelled-popup-request') {
+    return {
+      message: 'Já existe uma tentativa de início de sessão em curso. Aguarde um instante.',
+      canRetryRedirect: false,
+      suggestNewTab: false,
+    };
+  }
+
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return {
+      message: `O domínio "${host}" ainda não está autorizado para início de sessão Google.`,
+      canRetryRedirect: false,
+      suggestNewTab: false,
+    };
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return {
+      message: 'Sem ligação à internet para contactar o Google. Verifique a sua ligação e tente novamente.',
+      canRetryRedirect: false,
+      suggestNewTab: false,
+    };
+  }
+
+  if (
+    code === 'auth/popup-blocked' ||
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    code === 'auth/web-storage-unsupported'
+  ) {
+    return {
+      message: isRunningInIframe()
+        ? 'Este navegador bloqueou a janela do Google dentro da pré-visualização. Abra num separador seguro para sincronizar num clique.'
+        : 'Não foi possível abrir a janela do Google. Clique abaixo para entrar por redirecionamento directo.',
+      canRetryRedirect: !isRunningInIframe(),
+      suggestNewTab: isRunningInIframe(),
+    };
+  }
+
+  return {
+    message:
+      rawMessage && !rawMessage.includes('Firebase:')
+        ? rawMessage
+        : 'Não foi possível concluir a sincronização com a conta Google. Tente novamente.',
+    canRetryRedirect: !isRunningInIframe(),
+    suggestNewTab: isRunningInIframe(),
+  };
 }
 
 export async function logOut(): Promise<void> {
@@ -29,6 +131,7 @@ export async function logOut(): Promise<void> {
 }
 
 export async function getCurrentAccessToken(): Promise<string | null> {
+  await waitForRedirectSignIn();
   if (isSupabaseConfigured && supabase) {
     const supaToken = await getSupabaseAccessToken();
     if (supaToken) return supaToken;
@@ -84,7 +187,9 @@ export function subscribeAuthChanges(callback: (signedIn: boolean) => void): () 
     unsubs.push(unsubFb);
   }
 
-  void emit();
+  void waitForRedirectSignIn().finally(() => {
+    void emit();
+  });
 
   return () => {
     active = false;

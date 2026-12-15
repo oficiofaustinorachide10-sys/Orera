@@ -1,6 +1,21 @@
-import React, { useState } from 'react';
-import { Building2, CheckCircle2, Lock, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { activeGoogleAuthProvider, authFetch, signInWithGoogle } from '../lib/authClient';
+import React, { useEffect, useState } from 'react';
+import {
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  Lock,
+  ShieldCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import {
+  authFetch,
+  formatGoogleAuthError,
+  getDirectGoogleAuthUrl,
+  hasActiveAuthSession,
+  signInWithGoogle,
+  signInWithGoogleDirectRedirect,
+} from '../lib/authClient';
 import type { SessionData } from '../types/orera';
 
 interface AuthModalProps {
@@ -17,8 +32,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSessionRefresh,
 }) => {
   const [signingIn, setSigningIn] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [retryRedirect, setRetryRedirect] = useState(false);
+  const [newTabAuthUrl, setNewTabAuthUrl] = useState<string | null>(null);
   const [tab, setTab] = useState<'member' | 'partner'>('member');
 
   // Member application fields
@@ -33,18 +51,74 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [website, setWebsite] = useState('');
   const [contactPhone, setContactPhone] = useState('');
 
+  useEffect(() => {
+    if (session) {
+      setSigningIn(false);
+      setErrorMsg(null);
+      setStatusNote(null);
+      setRetryRedirect(false);
+      setNewTabAuthUrl(null);
+    }
+  }, [session]);
+
   if (!isOpen) return null;
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = () => {
     setErrorMsg(null);
+    setSuccessMsg(null);
+    setStatusNote(null);
+    setRetryRedirect(false);
+    setNewTabAuthUrl(null);
+    setSigningIn(true);
+
+    // Invoke signInWithGoogle synchronously on user click before any await
+    void signInWithGoogle()
+      .then(async (outcome) => {
+        if (outcome.status === 'redirecting') {
+          setStatusNote('A encaminhar para a sua conta Google...');
+          return;
+        }
+        if (outcome.status === 'needs-new-tab') {
+          setNewTabAuthUrl(outcome.redirectUrl);
+          setStatusNote(
+            'Clique no botão abaixo para concluir o acesso rápido com a sua conta Google.',
+          );
+          setSigningIn(false);
+          return;
+        }
+        await onSessionRefresh();
+        setSuccessMsg('Conta Google sincronizada com sucesso!');
+        setSigningIn(false);
+      })
+      .catch(async (err) => {
+        const alreadySignedIn = await hasActiveAuthSession().catch(() => false);
+        if (alreadySignedIn) {
+          await onSessionRefresh();
+          setSuccessMsg('Conta Google sincronizada com sucesso!');
+          setSigningIn(false);
+          return;
+        }
+        console.error('Login error:', err);
+        const formatted = formatGoogleAuthError(err);
+        setErrorMsg(formatted.message);
+        setRetryRedirect(formatted.canRetryRedirect);
+        if (formatted.suggestNewTab) {
+          setNewTabAuthUrl(getDirectGoogleAuthUrl());
+        }
+        setSigningIn(false);
+      });
+  };
+
+  const handleDirectRedirectRetry = async () => {
+    setErrorMsg(null);
+    setStatusNote('A encaminhar para a sua conta Google...');
     setSigningIn(true);
     try {
-      await signInWithGoogle();
-      await onSessionRefresh();
+      await signInWithGoogleDirectRedirect();
     } catch (err) {
-      console.error('Login error:', err);
-      setErrorMsg('Não foi possível concluir a autenticação. Verifique se os popups ou redirecionamentos estão permitidos.');
-    } finally {
+      const formatted = formatGoogleAuthError(err);
+      setErrorMsg(formatted.message);
+      setStatusNote(null);
       setSigningIn(false);
     }
   };
@@ -130,6 +204,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {errorMsg}
             </div>
           )}
+          {statusNote && !errorMsg && (
+            <div className="mb-4 rounded-lg border border-purple-200 bg-purple-50 px-3.5 py-2.5 text-sm text-[#3B0764]">
+              {statusNote}
+            </div>
+          )}
           {successMsg && (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
@@ -138,7 +217,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
 
           {!session ? (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <p className="text-sm leading-relaxed text-stone-600">
                 Inicie sessão com a sua conta Google para comentar publicações, atribuir estrelas,
                 receber notificações de novos eventos e aceder à sua área reservada.
@@ -151,18 +230,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#4C1D95] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3B0764] transition-colors disabled:opacity-60"
               >
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                {signingIn
-                  ? 'A autenticar...'
-                  : activeGoogleAuthProvider === 'supabase'
-                    ? 'Continuar com Conta Google (Supabase)'
-                    : 'Continuar com Conta Google'}
+                {signingIn ? 'A sincronizar Conta Google...' : 'Continuar com Conta Google'}
               </button>
 
-              {activeGoogleAuthProvider !== 'supabase' && (
-                <div className="rounded-xl border border-purple-200 bg-purple-50/70 px-3.5 py-2.5 text-[11px] text-[#3B0764]">
-                  Autenticação Google via Supabase preparada: defina <code className="font-mono">VITE_SUPABASE_URL</code> e{' '}
-                  <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> no ambiente para activar o provedor Supabase.
-                </div>
+              {retryRedirect && (
+                <button
+                  type="button"
+                  onClick={handleDirectRedirectRetry}
+                  disabled={signingIn}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-purple-100 transition-colors"
+                >
+                  Entrar directamente com Google (sem janela popup)
+                </button>
+              )}
+
+              {newTabAuthUrl && (
+                <a
+                  href={newTabAuthUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-purple-100 transition-colors"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  Abrir acesso rápido Google num separador seguro
+                </a>
               )}
 
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-600">
