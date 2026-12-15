@@ -34,6 +34,36 @@ export interface OrganizationSettings {
   footerNote: string;
 }
 
+export type PublicationEntityType = 'news' | 'project' | 'event';
+
+export interface PublicationSummary {
+  averageStars: number;
+  ratingsCount: number;
+  totalStars: number;
+  commentsCount: number;
+  userRating?: number | null;
+}
+
+export interface PublicationComment {
+  id: number;
+  entityType: PublicationEntityType;
+  entityId: number;
+  userId: number;
+  authorName: string;
+  authorAvatar: string | null;
+  content: string;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  type: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface ProjectItem {
   id: number;
   title: string;
@@ -54,6 +84,7 @@ export interface ProjectItem {
   imageUrl: string | null;
   partnerId: number | null;
   isDemo: boolean;
+  engagement?: PublicationSummary;
 }
 
 export interface ActivityItem {
@@ -80,6 +111,7 @@ export interface NewsItem {
   publishedAt: string;
   status: string;
   isDemo: boolean;
+  engagement?: PublicationSummary;
 }
 
 export interface EventItem {
@@ -95,6 +127,7 @@ export interface EventItem {
   imageUrl: string | null;
   registeredCount?: number;
   isDemo: boolean;
+  engagement?: PublicationSummary;
 }
 
 export interface PartnerItem {

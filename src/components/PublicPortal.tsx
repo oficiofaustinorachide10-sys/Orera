@@ -24,6 +24,10 @@ import {
   X,
 } from 'lucide-react';
 import { OreraLogo } from './OreraLogo';
+import {
+  PublicationEngagementBadge,
+  PublicationFeedbackPanel,
+} from './PublicationFeedback';
 import { SafeImage } from './SafeImage';
 import { resolveAssetUrl } from '../lib/assets';
 import type { PublicPage } from './Header';
@@ -86,8 +90,9 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
   const [copiedArticleId, setCopiedArticleId] = useState<number | null>(null);
 
-  // Event registration modal
+  // Event registration & discussion modal
   const [registeringEvent, setRegisteringEvent] = useState<EventItem | null>(null);
+  const [selectedEventFeedback, setSelectedEventFeedback] = useState<EventItem | null>(null);
   const [regName, setRegName] = useState(session?.user.displayName ?? '');
   const [regEmail, setRegEmail] = useState(session?.user.email ?? '');
   const [regPhone, setRegPhone] = useState(session?.user.phone ?? '');
@@ -235,7 +240,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const activeSlide = HERO_SLIDES[heroSlideIdx] ?? HERO_SLIDES[0];
 
   return (
-    <div className="pt-[76px] bg-white">
+    <div className="pt-[84px] bg-white">
       {/* ===================================================================== */}
       {/* HOME PAGE — FAITHFUL REPRODUCTION OF REFERENCE DESIGN                 */}
       {/* ===================================================================== */}
@@ -656,14 +661,20 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                           {proj.description}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProject(proj)}
-                        className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6] hover:underline"
-                      >
-                        Consultar detalhes e resultados
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-purple-50">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject(proj)}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6] hover:underline"
+                        >
+                          Consultar detalhes
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <PublicationEngagementBadge
+                          summary={proj.engagement}
+                          onClick={() => setSelectedProject(proj)}
+                        />
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -743,13 +754,19 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                               {item.excerpt}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedArticle(item)}
-                            className="mt-3 self-start text-xs font-bold text-[#5B21B6] hover:underline"
-                          >
-                            Ler artigo completo →
-                          </button>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedArticle(item)}
+                              className="text-xs font-bold text-[#5B21B6] hover:underline"
+                            >
+                              Ler artigo completo →
+                            </button>
+                            <PublicationEngagementBadge
+                              summary={item.engagement}
+                              onClick={() => setSelectedArticle(item)}
+                            />
+                          </div>
                         </div>
                       </article>
                     ))}
@@ -1086,13 +1103,19 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                         {proj.endDate ? ` · Conclusão: ${proj.endDate}` : ''}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProject(proj)}
-                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6] hover:underline"
-                    >
-                      Ver objectivos e resultados →
-                    </button>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-purple-50">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProject(proj)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B21B6] hover:underline"
+                      >
+                        Ver objectivos e resultados →
+                      </button>
+                      <PublicationEngagementBadge
+                        summary={proj.engagement}
+                        onClick={() => setSelectedProject(proj)}
+                      />
+                    </div>
                   </div>
                 </article>
               ))}
@@ -1267,22 +1290,28 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                         {item.excerpt}
                       </p>
                     </div>
-                    <div className="mt-5 flex items-center justify-between border-t border-purple-100 pt-4">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-purple-100 pt-4">
                       <button
                         type="button"
                         onClick={() => setSelectedArticle(item)}
                         className="text-xs font-bold text-[#5B21B6] hover:underline"
                       >
-                        Ler artigo completo →
+                        Ler e comentar →
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleShareArticle(item)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#5B21B6]"
-                      >
-                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        {copiedArticleId === item.id ? 'Ligação copiada' : 'Partilhar'}
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <PublicationEngagementBadge
+                          summary={item.engagement}
+                          onClick={() => setSelectedArticle(item)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleShareArticle(item)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-[#5B21B6]"
+                        >
+                          <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {copiedArticleId === item.id ? 'Copiada' : 'Partilhar'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -1350,7 +1379,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-purple-100">
+                    <div className="mt-5 pt-4 border-t border-purple-100 flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
                         disabled={ev.status === 'Cancelado' || isFull}
@@ -1368,6 +1397,10 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                             ? 'Lotação Esgotada'
                             : 'Inscrever-me Online'}
                       </button>
+                      <PublicationEngagementBadge
+                        summary={ev.engagement}
+                        onClick={() => setSelectedEventFeedback(ev)}
+                      />
                     </div>
                   </div>
                 );
@@ -1698,6 +1731,14 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   <p className="mt-1 leading-relaxed">{selectedProject.results}</p>
                 </div>
               )}
+
+              <PublicationFeedbackPanel
+                entityType="project"
+                entityId={selectedProject.id}
+                session={session}
+                onRequireAuth={onOpenAuth}
+                onEngagementUpdated={onRefreshPublic}
+              />
             </div>
           </div>
         </div>
@@ -1740,6 +1781,58 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               <div className="space-y-4 text-base leading-relaxed text-stone-700 whitespace-pre-line">
                 {selectedArticle.content}
               </div>
+
+              <PublicationFeedbackPanel
+                entityType="news"
+                entityId={selectedArticle.id}
+                session={session}
+                onRequireAuth={onOpenAuth}
+                onEngagementUpdated={onRefreshPublic}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* EVENT DISCUSSION & STAR RATING MODAL                                  */}
+      {/* ===================================================================== */}
+      {selectedEventFeedback && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E103C]/60 p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-purple-100 px-6 py-4">
+              <div>
+                <p className="text-xs font-semibold text-[#5B21B6]">
+                  {selectedEventFeedback.category} · {selectedEventFeedback.eventDate} às{' '}
+                  {selectedEventFeedback.eventTime}
+                </p>
+                <h3 className="font-serif text-lg font-bold text-[#2E1065]">
+                  {selectedEventFeedback.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedEventFeedback(null)}
+                className="rounded-full p-1.5 text-stone-500 hover:bg-purple-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-6 max-h-[78vh] overflow-y-auto">
+              <p className="text-sm leading-relaxed text-stone-600">
+                {selectedEventFeedback.description}
+              </p>
+              <PublicationFeedbackPanel
+                entityType="event"
+                entityId={selectedEventFeedback.id}
+                session={session}
+                onRequireAuth={onOpenAuth}
+                onEngagementUpdated={onRefreshPublic}
+              />
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Building2, CheckCircle2, Lock, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { authFetch, signInWithGoogle } from '../lib/firebase';
+import { activeGoogleAuthProvider, authFetch, signInWithGoogle } from '../lib/authClient';
 import type { SessionData } from '../types/orera';
 
 interface AuthModalProps {
@@ -43,7 +43,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       await onSessionRefresh();
     } catch (err) {
       console.error('Login error:', err);
-      setErrorMsg('Não foi possível concluir a autenticação. Verifique se os popups estão permitidos.');
+      setErrorMsg('Não foi possível concluir a autenticação. Verifique se os popups ou redirecionamentos estão permitidos.');
     } finally {
       setSigningIn(false);
     }
@@ -140,9 +140,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {!session ? (
             <div className="space-y-5">
               <p className="text-sm leading-relaxed text-stone-600">
-                Inicie sessão com a sua conta Google para aceder ao seu perfil, solicitar adesão
-                como membro ou voluntária, registar a sua organização parceira ou gerir conteúdos
-                autorizados.
+                Inicie sessão com a sua conta Google para comentar publicações, atribuir estrelas,
+                receber notificações de novos eventos e aceder à sua área reservada.
               </p>
 
               <button
@@ -152,16 +151,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#4C1D95] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3B0764] transition-colors disabled:opacity-60"
               >
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                {signingIn ? 'A autenticar...' : 'Continuar com Conta Google'}
+                {signingIn
+                  ? 'A autenticar...'
+                  : activeGoogleAuthProvider === 'supabase'
+                    ? 'Continuar com Conta Google (Supabase)'
+                    : 'Continuar com Conta Google'}
               </button>
+
+              {activeGoogleAuthProvider !== 'supabase' && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50/70 px-3.5 py-2.5 text-[11px] text-[#3B0764]">
+                  Autenticação Google via Supabase preparada: defina <code className="font-mono">VITE_SUPABASE_URL</code> e{' '}
+                  <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> no ambiente para activar o provedor Supabase.
+                </div>
+              )}
 
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-600">
                 <div className="flex items-center gap-1.5 font-semibold text-stone-800 mb-1">
                   <Lock className="h-3.5 w-3.5 text-[#4C1D95]" aria-hidden="true" />
                   Controlo de Permissões e Segurança
                 </div>
-                Novos registos iniciam como visitante e ficam pendentes de aprovação administrativa
-                para membros ou parceiros. Funções administrativas nunca podem ser auto-atribuídas.
+                Novos registos iniciam como visitante com alertas de eventos activos e ficam
+                pendentes de aprovação administrativa para membros ou parceiros.
               </div>
             </div>
           ) : (

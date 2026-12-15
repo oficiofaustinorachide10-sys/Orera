@@ -22,6 +22,8 @@ import {
   organizationSettings,
   partners,
   projects,
+  publicationComments,
+  publicationStars,
   suggestions,
   supportRequests,
   users,
@@ -130,8 +132,97 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+type PublicationEntityType = 'news' | 'project' | 'event';
+
+async function publicationExists(entityType: PublicationEntityType, entityId: number): Promise<boolean> {
+  if (entityType === 'news') {
+    const [row] = await db.select({ id: news.id }).from(news).where(eq(news.id, entityId)).limit(1);
+    return Boolean(row);
+  }
+  if (entityType === 'project') {
+    const [row] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, entityId)).limit(1);
+    return Boolean(row);
+  }
+  const [row] = await db.select({ id: events.id }).from(events).where(eq(events.id, entityId)).limit(1);
+  return Boolean(row);
+}
+
+async function getPublicationSummary(
+  entityType: PublicationEntityType,
+  entityId: number,
+  viewerUserId?: number,
+) {
+  const starRows = await db
+    .select({
+      rating: publicationStars.rating,
+      userId: publicationStars.userId,
+    })
+    .from(publicationStars)
+    .where(and(eq(publicationStars.entityType, entityType), eq(publicationStars.entityId, entityId)));
+
+  const [{ value: commentsCount }] = await db
+    .select({ value: count() })
+    .from(publicationComments)
+    .where(
+      and(eq(publicationComments.entityType, entityType), eq(publicationComments.entityId, entityId)),
+    );
+
+  const ratingsCount = starRows.length;
+  const totalStars = starRows.reduce((sum, r) => sum + Number(r.rating), 0);
+  const averageStars = ratingsCount > 0 ? Number((totalStars / ratingsCount).toFixed(1)) : 0;
+  const userRating = viewerUserId
+    ? starRows.find((r) => r.userId === viewerUserId)?.rating ?? null
+    : null;
+
+  return {
+    averageStars,
+    ratingsCount,
+    totalStars,
+    commentsCount: Number(commentsCount),
+    userRating,
+  };
+}
+
+async function notifyUsersAboutEvent(
+  eventRow: typeof events.$inferSelect,
+  kind: 'created' | 'updated',
+): Promise<void> {
+  try {
+    const allUsers = await db
+      .select({
+        id: users.id,
+        notificationPrefs: users.notificationPrefs,
+      })
+      .from(users);
+
+    const recipients = allUsers.filter((u) => u.notificationPrefs?.eventAlerts !== false);
+    if (recipients.length === 0) return;
+
+    const title =
+      kind === 'created'
+        ? `Novo Evento: ${eventRow.title}`
+        : `Actualização de Evento: ${eventRow.title}`;
+    const message =
+      kind === 'created'
+        ? `${eventRow.eventDate} às ${eventRow.eventTime} · ${eventRow.location}. ${eventRow.description.slice(0, 140)}`
+        : `Estado: ${eventRow.status} · ${eventRow.eventDate} às ${eventRow.eventTime} · ${eventRow.location}.`;
+    const type = eventRow.status === 'Cancelado' ? 'urgente' : 'evento';
+
+    await db.insert(notifications).values(
+      recipients.map((u) => ({
+        userId: u.id,
+        title,
+        message,
+        type,
+      })),
+    );
+  } catch (err) {
+    console.error('Failed to broadcast event notification:', err);
+  }
+}
+
 // Public bootstrap (Portal Público)
-app.get('/api/public/bootstrap', async (_req, res) => {
+app.get('/api/public/bootstrap', optionalAuth, async (req: AuthRequest, res) => {
   try {
     await ensureSeeded();
 
@@ -182,21 +273,105 @@ app.get('/api/public/bootstrap', async (_req, res) => {
       .orderBy(desc(announcements.createdAt))
       .limit(5);
 
+    const allStars = await db
+      .select({
+        entityType: publicationStars.entityType,
+        entityId: publicationStars.entityId,
+        userId: publicationStars.userId,
+        rating: publicationStars.rating,
+      })
+      .from(publicationStars);
+
+    const allCommentCounts = await db
+      .select({
+        entityType: publicationComments.entityType,
+        entityId: publicationComments.entityId,
+        total: count(),
+      })
+      .from(publicationComments)
+      .groupBy(publicationComments.entityType, publicationComments.entityId);
+
+    const viewerId = req.dbUser?.id;
+    const engagementBucket = new Map<
+      string,
+      { totalStars: number; ratingsCount: number; commentsCount: number; userRating: number | null }
+    >();
+
+    for (const s of allStars) {
+      const key = `${s.entityType}:${s.entityId}`;
+      const cur = engagementBucket.get(key) ?? {
+        totalStars: 0,
+        ratingsCount: 0,
+        commentsCount: 0,
+        userRating: null,
+      };
+      cur.totalStars += Number(s.rating);
+      cur.ratingsCount += 1;
+      if (viewerId && s.userId === viewerId) {
+        cur.userRating = Number(s.rating);
+      }
+      engagementBucket.set(key, cur);
+    }
+
+    for (const c of allCommentCounts) {
+      const key = `${c.entityType}:${c.entityId}`;
+      const cur = engagementBucket.get(key) ?? {
+        totalStars: 0,
+        ratingsCount: 0,
+        commentsCount: 0,
+        userRating: null,
+      };
+      cur.commentsCount = Number(c.total);
+      engagementBucket.set(key, cur);
+    }
+
+    const getEngagement = (entityType: PublicationEntityType, id: number) => {
+      const cur = engagementBucket.get(`${entityType}:${id}`);
+      if (!cur) {
+        return {
+          averageStars: 0,
+          ratingsCount: 0,
+          totalStars: 0,
+          commentsCount: 0,
+          userRating: null,
+        };
+      }
+      return {
+        averageStars:
+          cur.ratingsCount > 0 ? Number((cur.totalStars / cur.ratingsCount).toFixed(1)) : 0,
+        ratingsCount: cur.ratingsCount,
+        totalStars: cur.totalStars,
+        commentsCount: cur.commentsCount,
+        userRating: cur.userRating,
+      };
+    };
+
     const regCountMap = new Map<number, number>();
     for (const r of registrationCounts) {
       regCountMap.set(r.eventId, Number(r.total));
     }
 
+    const enrichedProjects = projectRows.map((p) => ({
+      ...p,
+      engagement: getEngagement('project', p.id),
+    }));
+
+    const enrichedNews = newsRows.map((n) => ({
+      ...n,
+      engagement: getEngagement('news', n.id),
+    }));
+
     const enrichedEvents = eventRows.map((ev) => ({
       ...ev,
       registeredCount: regCountMap.get(ev.id) ?? 0,
+      engagement: getEngagement('event', ev.id),
     }));
 
     res.json({
       settings: settingsRow ?? null,
-      projects: projectRows,
+      projects: enrichedProjects,
       activities: activityRows,
-      news: newsRows,
+      news: enrichedNews,
       events: enrichedEvents,
       partners: partnerRows,
       gallery: galleryRows,
@@ -206,6 +381,170 @@ app.get('/api/public/bootstrap', async (_req, res) => {
   } catch (error) {
     console.error('Failed to load public bootstrap:', error);
     res.status(500).json({ error: 'Não foi possível carregar os dados públicos da plataforma.' });
+  }
+});
+
+// Public / Authenticated Publication Comments & Star Ratings (Stars instead of likes)
+app.get('/api/publications/:entityType/:entityId/feedback', optionalAuth, async (req: AuthRequest, res) => {
+  try {
+    const entityTypeRaw = sanitizeText(req.params.entityType, 20);
+    if (!['news', 'project', 'event'].includes(entityTypeRaw)) {
+      res.status(400).json({ error: 'Tipo de publicação inválido.' });
+      return;
+    }
+    const entityType = entityTypeRaw as PublicationEntityType;
+    const entityId = Number(req.params.entityId);
+    if (!Number.isInteger(entityId) || entityId <= 0) {
+      res.status(400).json({ error: 'Publicação inválida.' });
+      return;
+    }
+
+    const summary = await getPublicationSummary(entityType, entityId, req.dbUser?.id);
+    const comments = await db
+      .select()
+      .from(publicationComments)
+      .where(
+        and(eq(publicationComments.entityType, entityType), eq(publicationComments.entityId, entityId)),
+      )
+      .orderBy(desc(publicationComments.createdAt));
+
+    res.json({ summary, comments });
+  } catch (error) {
+    console.error('Load publication feedback error:', error);
+    res.status(500).json({ error: 'Erro ao carregar comentários e estrelas da publicação.' });
+  }
+});
+
+app.post('/api/publications/:entityType/:entityId/stars', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const entityTypeRaw = sanitizeText(req.params.entityType, 20);
+    if (!['news', 'project', 'event'].includes(entityTypeRaw)) {
+      res.status(400).json({ error: 'Tipo de publicação inválido.' });
+      return;
+    }
+    const entityType = entityTypeRaw as PublicationEntityType;
+    const entityId = Number(req.params.entityId);
+    const rating = Number(req.body?.rating);
+
+    if (!Number.isInteger(entityId) || entityId <= 0) {
+      res.status(400).json({ error: 'Publicação inválida.' });
+      return;
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      res.status(400).json({ error: 'Seleccione entre 1 e 5 estrelas.' });
+      return;
+    }
+
+    const exists = await publicationExists(entityType, entityId);
+    if (!exists) {
+      res.status(404).json({ error: 'Publicação não encontrada.' });
+      return;
+    }
+
+    await db
+      .insert(publicationStars)
+      .values({
+        entityType,
+        entityId,
+        userId: req.dbUser!.id,
+        rating,
+      })
+      .onConflictDoUpdate({
+        target: [publicationStars.entityType, publicationStars.entityId, publicationStars.userId],
+        set: {
+          rating,
+          updatedAt: new Date(),
+        },
+      });
+
+    const summary = await getPublicationSummary(entityType, entityId, req.dbUser!.id);
+    res.json({ summary, message: `Avaliação de ${rating} estrela(s) registada.` });
+  } catch (error) {
+    console.error('Rate publication error:', error);
+    res.status(500).json({ error: 'Erro ao atribuir estrelas à publicação.' });
+  }
+});
+
+app.post('/api/publications/:entityType/:entityId/comments', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const entityTypeRaw = sanitizeText(req.params.entityType, 20);
+    if (!['news', 'project', 'event'].includes(entityTypeRaw)) {
+      res.status(400).json({ error: 'Tipo de publicação inválido.' });
+      return;
+    }
+    const entityType = entityTypeRaw as PublicationEntityType;
+    const entityId = Number(req.params.entityId);
+    const content = sanitizeText(req.body?.content, 1500);
+
+    if (!Number.isInteger(entityId) || entityId <= 0) {
+      res.status(400).json({ error: 'Publicação inválida.' });
+      return;
+    }
+    if (!content || content.length < 2) {
+      res.status(400).json({ error: 'Escreva um comentário antes de publicar.' });
+      return;
+    }
+
+    const exists = await publicationExists(entityType, entityId);
+    if (!exists) {
+      res.status(404).json({ error: 'Publicação não encontrada.' });
+      return;
+    }
+
+    const [created] = await db
+      .insert(publicationComments)
+      .values({
+        entityType,
+        entityId,
+        userId: req.dbUser!.id,
+        authorName: req.dbUser!.displayName,
+        authorAvatar: req.dbUser!.avatarUrl,
+        content,
+      })
+      .returning();
+
+    const summary = await getPublicationSummary(entityType, entityId, req.dbUser!.id);
+    res.status(201).json({ comment: created, summary });
+  } catch (error) {
+    console.error('Create publication comment error:', error);
+    res.status(500).json({ error: 'Erro ao publicar comentário.' });
+  }
+});
+
+app.delete('/api/publications/comments/:commentId', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const commentId = Number(req.params.commentId);
+    if (!Number.isInteger(commentId) || commentId <= 0) {
+      res.status(400).json({ error: 'Comentário inválido.' });
+      return;
+    }
+    const [comment] = await db
+      .select()
+      .from(publicationComments)
+      .where(eq(publicationComments.id, commentId))
+      .limit(1);
+
+    if (!comment) {
+      res.status(404).json({ error: 'Comentário não encontrado.' });
+      return;
+    }
+
+    const isModerator = EDITORIAL_ROLES.includes(req.dbUser!.role);
+    if (comment.userId !== req.dbUser!.id && !isModerator) {
+      res.status(403).json({ error: 'Sem permissão para remover este comentário.' });
+      return;
+    }
+
+    await db.delete(publicationComments).where(eq(publicationComments.id, commentId));
+    const summary = await getPublicationSummary(
+      comment.entityType as PublicationEntityType,
+      comment.entityId,
+      req.dbUser!.id,
+    );
+    res.json({ ok: true, summary });
+  } catch (error) {
+    console.error('Delete comment error:', error);
+    res.status(500).json({ error: 'Erro ao eliminar comentário.' });
   }
 });
 
@@ -832,6 +1171,36 @@ app.post('/api/messages', requireAuth, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Internal message error:', error);
     res.status(500).json({ error: 'Erro ao enviar mensagem interna.' });
+  }
+});
+
+app.get('/api/notifications/me', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const items = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, req.dbUser!.id))
+      .orderBy(desc(notifications.createdAt))
+      .limit(25);
+
+    const unreadCount = items.filter((n) => !n.isRead).length;
+    res.json({ notifications: items, unreadCount });
+  } catch (error) {
+    console.error('Notification fetch error:', error);
+    res.status(500).json({ error: 'Erro ao carregar notificações.' });
+  }
+});
+
+app.patch('/api/notifications/read-all', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(and(eq(notifications.userId, req.dbUser!.id), eq(notifications.isRead, false)));
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Notification read-all error:', error);
+    res.status(500).json({ error: 'Erro ao marcar notificações como lidas.' });
   }
 });
 
@@ -1571,6 +1940,7 @@ app.post(
         })
         .returning();
 
+      await notifyUsersAboutEvent(created, 'created');
       await logAudit(req.dbUser!.email, req.dbUser!.role, 'CRIAR_EVENTO', 'events', created.id, title);
       res.status(201).json({ event: created });
     } catch (error) {
@@ -1588,15 +1958,50 @@ app.patch(
     try {
       const id = Number(req.params.id);
       const status = sanitizeText(req.body?.status, 30);
-      if (!['Publicado', 'Cancelado', 'Concluído'].includes(status)) {
+      const title = sanitizeText(req.body?.title, 180);
+      const description = sanitizeText(req.body?.description, 2000);
+      const eventDate = sanitizeText(req.body?.eventDate, 30);
+      const eventTime = sanitizeText(req.body?.eventTime, 20);
+      const location = sanitizeText(req.body?.location, 180);
+
+      if (status && !['Publicado', 'Cancelado', 'Concluído'].includes(status)) {
         res.status(400).json({ error: 'Estado inválido.' });
         return;
       }
+
+      const updates: Partial<typeof events.$inferInsert> = {};
+      if (status) updates.status = status;
+      if (title) updates.title = title;
+      if (description) updates.description = description;
+      if (eventDate) updates.eventDate = eventDate;
+      if (eventTime) updates.eventTime = eventTime;
+      if (location) updates.location = location;
+
+      if (Object.keys(updates).length === 0) {
+        res.status(400).json({ error: 'Nenhum campo válido fornecido para actualização.' });
+        return;
+      }
+
       const [updated] = await db
         .update(events)
-        .set({ status })
+        .set(updates)
         .where(eq(events.id, id))
         .returning();
+
+      if (!updated) {
+        res.status(404).json({ error: 'Evento não encontrado.' });
+        return;
+      }
+
+      await notifyUsersAboutEvent(updated, 'updated');
+      await logAudit(
+        req.dbUser!.email,
+        req.dbUser!.role,
+        'ATUALIZAR_EVENTO',
+        'events',
+        id,
+        updated.title,
+      );
       res.json({ event: updated });
     } catch (error) {
       console.error('Update event error:', error);

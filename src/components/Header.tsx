@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Menu, Search, ShieldAlert, User, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, Calendar, CheckCheck, Menu, Search, ShieldAlert, User, X } from 'lucide-react';
 import { OreraLogo } from './OreraLogo';
-import type { SessionData } from '../types/orera';
+import type { NotificationItem, SessionData } from '../types/orera';
 
 export type PublicPage =
   | 'home'
@@ -20,11 +20,15 @@ interface HeaderProps {
   activeArea: WorkspaceArea;
   activePublicPage: PublicPage;
   session: SessionData | null;
+  notifications: NotificationItem[];
+  unreadCount: number;
   onNavigatePublic: (page: PublicPage) => void;
   onSelectArea: (area: WorkspaceArea) => void;
   onOpenSOS: () => void;
   onOpenAuth: () => void;
   onOpenSearch: () => void;
+  onMarkNotificationRead: (id: number) => Promise<void>;
+  onMarkAllNotificationsRead: () => Promise<void>;
 }
 
 const NAV_ITEMS: Array<{ id: PublicPage; label: string }> = [
@@ -43,23 +47,46 @@ export const Header: React.FC<HeaderProps> = ({
   activeArea,
   activePublicPage,
   session,
+  notifications,
+  unreadCount,
   onNavigatePublic,
   onSelectArea,
   onOpenSOS,
   onOpenAuth,
   onOpenSearch,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [browserPerm, setBrowserPerm] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
+  );
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    if (notifOpen) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [notifOpen]);
 
   const handlePublicClick = (page: PublicPage) => {
     onSelectArea('public');
     onNavigatePublic(page);
     setMobileMenuOpen(false);
+    setNotifOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReservedClick = () => {
     setMobileMenuOpen(false);
+    setNotifOpen(false);
     if (!session) {
       onOpenAuth();
       return;
@@ -74,25 +101,35 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
+  const handleRequestBrowserNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    try {
+      const result = await Notification.requestPermission();
+      setBrowserPerm(result);
+    } catch {
+      // Ignore permission rejection
+    }
+  };
+
   return (
-    <header className="fixed top-0 inset-x-0 z-40 bg-white/98 backdrop-blur-md shadow-[0_4px_24px_-10px_rgba(76,29,149,0.22)] no-print">
-      <div className="mx-auto flex h-[76px] max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        {/* Left: Official ORERA Logo + Association Wordmark */}
+    <header className="fixed top-0 inset-x-0 z-40 bg-white shadow-[0_4px_24px_-10px_rgba(76,29,149,0.22)] no-print">
+      <div className="mx-auto flex h-[84px] max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        {/* Left: Prominent Official ORERA Logo filling the top white band cleanly */}
         <button
           type="button"
           onClick={() => handlePublicClick('home')}
-          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] rounded-xl shrink-0"
+          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B21B6] rounded-xl shrink-0 py-1"
           aria-label="Página inicial da ORERA"
         >
           <OreraLogo variant="header" />
-          <div className="hidden sm:flex flex-col leading-none">
-            <span className="text-[10px] font-semibold tracking-wide uppercase text-[#4C1D95]">
+          <div className="flex flex-col justify-center leading-none border-l border-purple-200 pl-2.5">
+            <span className="text-[10px] sm:text-[10.5px] font-bold tracking-wider uppercase text-[#4C1D95]">
               Associação Rede de
             </span>
-            <span className="mt-0.5 text-base font-extrabold tracking-tight text-[#3B0764]">
+            <span className="mt-0.5 text-[17px] sm:text-[19px] font-extrabold tracking-tight text-[#3B0764]">
               RAPARIGAS
             </span>
-            <span className="text-[10px] font-semibold tracking-[0.22em] uppercase text-[#4C1D95]">
+            <span className="mt-0.5 text-[10px] sm:text-[10.5px] font-semibold tracking-[0.24em] uppercase text-[#4C1D95]">
               EM ACÇÃO
             </span>
           </div>
@@ -100,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center: Exact Reference Horizontal Navigation */}
         <nav
-          className="hidden xl:flex items-center gap-5"
+          className="hidden xl:flex items-center gap-4 2xl:gap-5"
           aria-label="Navegação principal"
         >
           {NAV_ITEMS.map((item) => {
@@ -128,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Right: Search + Red SOS Pill + Purple Member Area Pill + Mobile Drawer */}
+        {/* Right: Search + Event Notifications Bell (for Google/Supabase accounts) + Red SOS + Purple Member Area */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -138,6 +175,125 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
+
+          {session && (
+            <div className="relative" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-purple-200 bg-white text-[#4C1D95] hover:bg-purple-50 transition-colors shrink-0"
+                aria-label="Notificações de eventos e plataforma"
+                aria-expanded={notifOpen}
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white tabular-nums">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-purple-100 bg-white shadow-2xl overflow-hidden z-50">
+                  <div className="flex items-center justify-between border-b border-purple-100 bg-[#FAF7FF] px-4 py-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#4C1D95]">
+                        Notificações de Eventos
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        {unreadCount > 0
+                          ? `${unreadCount} por ler na sua conta`
+                          : 'Todas as notificações lidas'}
+                      </p>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={onMarkAllNotificationsRead}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] border border-purple-200 hover:bg-purple-50"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Marcar lidas
+                      </button>
+                    )}
+                  </div>
+
+                  {browserPerm === 'default' && (
+                    <div className="border-b border-purple-100 bg-purple-50/70 px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#3B0764]">
+                        Receber avisos de novos eventos no navegador?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRequestBrowserNotifications}
+                        className="rounded-full bg-[#5B21B6] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4C1D95] shrink-0"
+                      >
+                        Activar
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="max-h-80 overflow-y-auto divide-y divide-purple-50">
+                    {notifications.length === 0 ? (
+                      <p className="p-5 text-center text-xs text-stone-500">
+                        Ainda sem notificações de novos eventos ou avisos.
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`px-4 py-3 transition-colors ${
+                            n.isRead ? 'bg-white' : 'bg-purple-50/60'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2">
+                              <Calendar
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5B21B6]"
+                                aria-hidden="true"
+                              />
+                              <div>
+                                <p className="text-xs font-bold text-[#2E1065]">{n.title}</p>
+                                <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">
+                                  {n.message}
+                                </p>
+                              </div>
+                            </div>
+                            {!n.isRead && (
+                              <button
+                                type="button"
+                                onClick={() => onMarkNotificationRead(n.id)}
+                                className="shrink-0 text-[10px] font-bold text-[#5B21B6] hover:underline"
+                              >
+                                Lida
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="border-t border-purple-100 bg-white px-4 py-2.5 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => handlePublicClick('events')}
+                      className="text-xs font-bold text-[#5B21B6] hover:underline"
+                    >
+                      Ver Calendário de Eventos →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReservedClick}
+                      className="text-xs font-semibold text-stone-600 hover:text-[#2E1065]"
+                    >
+                      Minha Área
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
@@ -169,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Subtle Curved Decorative Header Edge (Matches Reference Image) */}
+      {/* Subtle Curved Decorative Header Edge */}
       <div
         className="pointer-events-none absolute -bottom-3 left-0 right-0 h-3 overflow-hidden"
         aria-hidden="true"

@@ -16,7 +16,7 @@ import {
   ShieldAlert,
   User,
 } from 'lucide-react';
-import { authFetch, logOut } from '../lib/firebase';
+import { authFetch, logOut } from '../lib/authClient';
 import { OreraLogo } from './OreraLogo';
 import type {
   ActivityItem,
@@ -227,7 +227,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
     : '';
 
   return (
-    <div className="pt-16 min-h-screen bg-[#F8F7FB]">
+    <div className="pt-[84px] min-h-screen bg-[#F8F7FB]">
       {/* Workspace Top Bar */}
       <div className="border-b border-stone-200 bg-white no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -550,7 +550,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                     ) : (
                       <div className="mt-6 mx-auto max-w-md overflow-hidden rounded-2xl border border-purple-200 bg-gradient-to-br from-white via-[#FBF9F5] to-purple-50 p-6 shadow-md">
                         <div className="flex items-center justify-between border-b border-stone-200 pb-4">
-                          <OreraLogo variant="header" />
+                          <OreraLogo variant="card" />
                           <span className="font-mono text-xs font-semibold uppercase text-[#4C1D95]">
                             {session.card.status}
                           </span>

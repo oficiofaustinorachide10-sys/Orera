@@ -18,7 +18,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { authFetch, logOut } from '../lib/firebase';
+import { authFetch, logOut } from '../lib/authClient';
 import type {
   OrganizationSettings,
   PartnerItem,
@@ -406,6 +406,18 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
+  const handleUpdateEventStatus = async (eventId: number, status: string) => {
+    const res = await authFetch(`/api/admin/events/${eventId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      await onRefreshPublic();
+      await loadAllAdmin();
+      showSuccess(`Evento actualizado (${status}) e notificações enviadas às contas da plataforma.`);
+    }
+  };
+
   const handleDownloadCsv = async (type: string) => {
     const res = await authFetch(`/api/admin/reports/export?type=${encodeURIComponent(type)}`);
     if (!res.ok) return;
@@ -478,7 +490,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   };
 
   return (
-    <div className="pt-16 min-h-screen bg-[#F5F4F8]">
+    <div className="pt-[84px] min-h-screen bg-[#F5F4F8]">
       {/* Admin Top Header */}
       <div className="border-b border-stone-200 bg-white no-print">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -1187,21 +1199,37 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 </form>
 
                 <div className="rounded-xl border border-stone-200 bg-white p-6 divide-y divide-stone-100">
+                  <p className="pb-3 text-xs text-stone-500">
+                    Criar ou actualizar o estado de um evento notifica automaticamente todas as contas Google registadas na plataforma.
+                  </p>
                   {publicData.events.map((ev) => (
                     <div key={ev.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-stone-900">{ev.title}</p>
                         <p className="text-xs text-stone-500 tabular-nums">
-                          {ev.eventDate} · {ev.location} · Inscritas: {ev.registeredCount ?? 0}
+                          {ev.eventDate} · {ev.location} · Estado: {ev.status} · Inscritas:{' '}
+                          {ev.registeredCount ?? 0}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleViewRegistrations(ev.id)}
-                        className="rounded border border-stone-300 px-3 py-1 text-xs font-semibold text-stone-700"
-                      >
-                        Ver Inscritas
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label={`Estado do evento ${ev.title}`}
+                          value={ev.status}
+                          onChange={(e) => handleUpdateEventStatus(ev.id, e.target.value)}
+                          className="rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-800"
+                        >
+                          <option value="Publicado">Publicado</option>
+                          <option value="Concluído">Concluído</option>
+                          <option value="Cancelado">Cancelado</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => handleViewRegistrations(ev.id)}
+                          className="rounded border border-stone-300 px-3 py-1 text-xs font-semibold text-stone-700"
+                        >
+                          Ver Inscritas
+                        </button>
+                      </div>
                     </div>
                   ))}
                   {eventRegs && (

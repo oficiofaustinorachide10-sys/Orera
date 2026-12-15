@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { auth, authFetch } from './lib/firebase';
+import { authFetch, hasActiveAuthSession, subscribeAuthChanges } from './lib/authClient';
 import { AdminWorkspace } from './components/AdminWorkspace';
 import { AuthModal } from './components/AuthModal';
 import { CardVerifyView } from './components/CardVerifyView';
@@ -13,7 +12,7 @@ import { PartnerWorkspace } from './components/PartnerWorkspace';
 import { PublicPortal } from './components/PublicPortal';
 import { SOSModal } from './components/SOSModal';
 import { FALLBACK_PUBLIC_DATA } from './data/fallbackPublicData';
-import type { PublicBootstrapData, SessionData } from './types/orera';
+import type { NotificationItem, PublicBootstrapData, SessionData } from './types/orera';
 
 export default function App() {
   const [publicData, setPublicData] = useState<PublicBootstrapData>(FALLBACK_PUBLIC_DATA);
@@ -21,6 +20,10 @@ export default function App() {
   const [publicError, setPublicError] = useState<string | null>(null);
 
   const [session, setSession] = useState<SessionData | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const seenNotifIdsRef = useRef<Set<number>>(new Set());
+
   const [activeArea, setActiveArea] = useState<WorkspaceArea>('public');
   const [activePublicPage, setActivePublicPage] = useState<PublicPage>('home');
 
@@ -33,26 +36,73 @@ export default function App() {
   const fetchPublicBootstrap = useCallback(async () => {
     try {
       setPublicError(null);
-      const res = await fetch('./api/public/bootstrap');
+      const signedIn = await hasActiveAuthSession();
+      const res = signedIn
+        ? await authFetch('./api/public/bootstrap').catch(() => fetch('./api/public/bootstrap'))
+        : await fetch('./api/public/bootstrap');
       const contentType = res.headers.get('content-type') || '';
       if (!res.ok || !contentType.includes('application/json')) {
-        // Static hosting fallback (e.g. GitHub Pages without Express backend)
         setPublicData(FALLBACK_PUBLIC_DATA);
         return;
       }
       const json = (await res.json()) as PublicBootstrapData;
       setPublicData(json);
     } catch {
-      // Keep fallback data visible rather than blanking the page
       setPublicData(FALLBACK_PUBLIC_DATA);
     } finally {
       setLoadingPublic(false);
     }
   }, []);
 
+  const refreshNotifications = useCallback(async () => {
+    const signedIn = await hasActiveAuthSession();
+    if (!signedIn) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await authFetch('/api/notifications/me');
+      if (res.ok) {
+        const data = (await res.json()) as {
+          notifications: NotificationItem[];
+          unreadCount: number;
+        };
+        const items = data.notifications ?? [];
+        // Emit native browser notification only for brand-new unread event alerts after initial load
+        if (
+          seenNotifIdsRef.current.size > 0 &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          for (const item of items) {
+            if (!item.isRead && item.type === 'evento' && !seenNotifIdsRef.current.has(item.id)) {
+              try {
+                new Notification(item.title, { body: item.message });
+              } catch {
+                // Ignore Notification construction errors
+              }
+            }
+          }
+        }
+        for (const item of items) {
+          seenNotifIdsRef.current.add(item.id);
+        }
+        setNotifications(items);
+        setUnreadCount(data.unreadCount ?? 0);
+      }
+    } catch {
+      // Ignore transient notification fetch failure
+    }
+  }, []);
+
   const refreshSession = useCallback(async () => {
-    if (!auth || !auth.currentUser) {
+    const signedIn = await hasActiveAuthSession();
+    if (!signedIn) {
       setSession(null);
+      setNotifications([]);
+      setUnreadCount(0);
       return;
     }
     try {
@@ -60,11 +110,12 @@ export default function App() {
       if (res.ok) {
         const data = (await res.json()) as SessionData;
         setSession(data);
+        await Promise.all([refreshNotifications(), fetchPublicBootstrap()]);
       }
     } catch (err) {
       console.error('Session refresh failed:', err);
     }
-  }, []);
+  }, [fetchPublicBootstrap, refreshNotifications]);
 
   useEffect(() => {
     fetchPublicBootstrap();
@@ -83,17 +134,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!auth) return;
-    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
+    const unsub = subscribeAuthChanges(async (signedIn) => {
+      if (signedIn) {
         await refreshSession();
       } else {
         setSession(null);
+        setNotifications([]);
+        setUnreadCount(0);
         setActiveArea('public');
       }
     });
     return () => unsub();
   }, [refreshSession]);
+
+  // Periodically check for new event update notifications while signed in
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setInterval(() => {
+      void refreshNotifications();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [session, refreshNotifications]);
+
+  const handleMarkNotificationRead = async (id: number) => {
+    await authFetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
+    await refreshNotifications();
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    await authFetch('/api/notifications/read-all', { method: 'PATCH' });
+    await refreshNotifications();
+  };
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -128,11 +199,15 @@ export default function App() {
         activeArea={activeArea}
         activePublicPage={activePublicPage}
         session={session}
+        notifications={notifications}
+        unreadCount={unreadCount}
         onNavigatePublic={setActivePublicPage}
         onSelectArea={setActiveArea}
         onOpenSOS={() => setSosOpen(true)}
         onOpenAuth={() => setAuthOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
+        onMarkNotificationRead={handleMarkNotificationRead}
+        onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
       />
 
       <div className="flex-1">

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, FileText, FolderKanban, LogOut, Megaphone } from 'lucide-react';
-import { authFetch, logOut } from '../lib/firebase';
+import { authFetch, logOut } from '../lib/authClient';
 import type {
   AnnouncementItem,
   DocumentItem,
@@ -52,7 +52,7 @@ export const PartnerWorkspace: React.FC<PartnerWorkspaceProps> = ({
   );
 
   return (
-    <div className="pt-16 min-h-screen bg-[#F8F7FB]">
+    <div className="pt-[84px] min-h-screen bg-[#F8F7FB]">
       <div className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div>
