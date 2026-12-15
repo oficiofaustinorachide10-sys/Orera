@@ -1,11 +1,12 @@
 import React from 'react';
+import { resolveAssetUrl } from '../lib/assets';
 
 interface OreraLogoProps {
   variant?: 'header' | 'footer' | 'full';
   className?: string;
 }
 
-const OFFICIAL_LOGO_SRC = '/assets/aistudio/IMG-20261215-WA0013_43ee35cc.jpg';
+const OFFICIAL_LOGO_SRC = resolveAssetUrl('assets/aistudio/IMG-20261215-WA0013_43ee35cc.jpg');
 
 export const OreraLogo: React.FC<OreraLogoProps> = ({ variant = 'header', className = '' }) => {
   if (variant === 'header') {

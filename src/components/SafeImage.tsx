@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Shield } from 'lucide-react';
+import { resolveAssetUrl } from '../lib/assets';
 
 interface SafeImageProps {
   src?: string | null;
@@ -15,8 +16,9 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   fallbackTitle,
 }) => {
   const [hasError, setHasError] = useState(false);
+  const resolvedSrc = resolveAssetUrl(src);
 
-  if (!src || hasError) {
+  if (!resolvedSrc || hasError) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-purple-950/10 via-stone-100 to-purple-900/15 p-6 text-center ${className}`}
@@ -33,7 +35,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}

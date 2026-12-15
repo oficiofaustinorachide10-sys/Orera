@@ -312,7 +312,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     {data.events.length}
                   </p>
                   <p className="mt-1 text-xs font-medium text-stone-600">
-                    Eventos e Formações
+                    Eventos Comunitários
                   </p>
                 </div>
                 <div>
@@ -425,7 +425,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   {
                     num: '03',
                     title: 'Liderança e Participação',
-                    desc: 'Formação certificada de raparigas, voluntárias e coordenadoras para atuação cívica nas comunidades.',
+                    desc: 'Mobilização de raparigas, voluntárias e coordenadoras para atuação cívica e defesa de direitos nas comunidades.',
                   },
                   {
                     num: '04',
@@ -628,7 +628,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     <h3 className="text-xl font-semibold">Faça Parte da Rede ORERA</h3>
                     <p className="mt-2.5 text-sm leading-relaxed text-purple-100">
                       Junte-se como membro, voluntária ou organização parceira. Após aprovação,
-                      recebe cartão digital verificável, acesso a formações e documentos internos.
+                      recebe cartão digital verificável, acesso a documentos internos e participa
+                      nas actividades comunitárias.
                     </p>
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button

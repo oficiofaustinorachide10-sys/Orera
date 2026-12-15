@@ -25,11 +25,11 @@ export const users = pgTable('users', {
   notificationPrefs: jsonb('notification_prefs').$type<{
     emailAlerts: boolean;
     eventAlerts: boolean;
-    trainingAlerts: boolean;
+    activityAlerts: boolean;
   }>().default({
     emailAlerts: true,
     eventAlerts: true,
-    trainingAlerts: true,
+    activityAlerts: true,
   }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),

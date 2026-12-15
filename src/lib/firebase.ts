@@ -1,15 +1,38 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type Auth } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const googleAuthProvider = new GoogleAuthProvider();
+let authInstance: Auth | null = null;
+const googleAuthProvider = new GoogleAuthProvider();
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
-export const logOut = () => signOut(auth);
+try {
+  if (firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId) {
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    authInstance = getAuth(app);
+  }
+} catch (err) {
+  console.warn('Firebase Auth initialization skipped or unavailable:', err);
+  authInstance = null;
+}
+
+export const auth = authInstance;
+
+export const signInWithGoogle = () => {
+  if (!auth) {
+    return Promise.reject(new Error('Autenticação não configurada neste ambiente.'));
+  }
+  return signInWithPopup(auth, googleAuthProvider);
+};
+
+export const logOut = () => {
+  if (!auth) return Promise.resolve();
+  return signOut(auth);
+};
 
 export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  if (!auth) {
+    throw new Error('Autenticação não disponível neste ambiente.');
+  }
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) {

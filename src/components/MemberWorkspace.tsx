@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Award,
   Bell,
   BookOpen,
   Calendar,
   CheckCircle2,
   CreditCard,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   Lightbulb,
   LogOut,
@@ -23,8 +21,6 @@ import { OreraLogo } from './OreraLogo';
 import type {
   ActivityItem,
   AnnouncementItem,
-  CourseEnrollment,
-  CourseItem,
   DocumentItem,
   EventItem,
   SessionData,
@@ -37,9 +33,7 @@ type MemberTab =
   | 'card'
   | 'activities'
   | 'events'
-  | 'courses'
   | 'documents'
-  | 'certificates'
   | 'notifications'
   | 'messages'
   | 'suggestions'
@@ -50,8 +44,6 @@ interface MemberDashboardPayload {
   isApprovedMember: boolean;
   activities: ActivityItem[];
   events: EventItem[];
-  courses: CourseItem[];
-  enrollments: CourseEnrollment[];
   documents: DocumentItem[];
   notifications: Array<{
     id: number;
@@ -123,7 +115,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
     session.user.notificationPrefs ?? {
       emailAlerts: true,
       eventAlerts: true,
-      trainingAlerts: true,
+      activityAlerts: true,
     },
   );
 
@@ -179,24 +171,6 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
     }
   };
 
-  const handleEnrollCourse = async (courseId: number) => {
-    const res = await authFetch(`/api/courses/${courseId}/enroll`, { method: 'POST' });
-    if (res.ok) {
-      await loadDashboard();
-      showNotice('Inscrição na formação realizada com sucesso.');
-    }
-  };
-
-  const handleToggleModule = async (courseId: number, moduleId: string) => {
-    const res = await authFetch(`/api/courses/${courseId}/toggle-module`, {
-      method: 'POST',
-      body: JSON.stringify({ moduleId }),
-    });
-    if (res.ok) {
-      await loadDashboard();
-    }
-  };
-
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await authFetch('/api/messages', {
@@ -237,9 +211,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
     { id: 'card', label: 'Meu Cartão', icon: <CreditCard className="h-4 w-4" /> },
     { id: 'activities', label: 'Actividades', icon: <BookOpen className="h-4 w-4" /> },
     { id: 'events', label: 'Eventos', icon: <Calendar className="h-4 w-4" /> },
-    { id: 'courses', label: 'Formações', icon: <GraduationCap className="h-4 w-4" /> },
     { id: 'documents', label: 'Documentos', icon: <FileText className="h-4 w-4" /> },
-    { id: 'certificates', label: 'Certificados', icon: <Award className="h-4 w-4" /> },
     { id: 'notifications', label: 'Notificações', icon: <Bell className="h-4 w-4" /> },
     { id: 'messages', label: 'Mensagens', icon: <MessageSquare className="h-4 w-4" /> },
     { id: 'suggestions', label: 'Sugestões', icon: <Lightbulb className="h-4 w-4" /> },
@@ -253,9 +225,6 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
   const verifyUrl = session.card
     ? `${window.location.origin}/#verificar/${session.card.verificationToken}`
     : '';
-
-  const completedCerts =
-    data?.enrollments.filter((en) => en.status === 'Concluído' && en.certificateCode) ?? [];
 
   return (
     <div className="pt-16 min-h-screen bg-[#F8F7FB]">
@@ -385,15 +354,15 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                         </p>
                       </div>
                       <div className="rounded-xl border border-stone-200 bg-white p-4">
-                        <p className="text-xs text-stone-500">Formações Inscritas</p>
+                        <p className="text-xs text-stone-500">Eventos Disponíveis</p>
                         <p className="mt-1 font-mono text-2xl font-bold text-stone-950 tabular-nums">
-                          {data?.enrollments.length ?? 0}
+                          {data?.events.length ?? 0}
                         </p>
                       </div>
                       <div className="rounded-xl border border-stone-200 bg-white p-4">
-                        <p className="text-xs text-stone-500">Certificados</p>
+                        <p className="text-xs text-stone-500">Documentos</p>
                         <p className="mt-1 font-mono text-2xl font-bold text-stone-950 tabular-nums">
-                          {completedCerts.length}
+                          {data?.documents.length ?? 0}
                         </p>
                       </div>
                       <div className="rounded-xl border border-stone-200 bg-white p-4">
@@ -676,81 +645,6 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                   </div>
                 )}
 
-                {/* FORMAÇÕES */}
-                {tab === 'courses' && (
-                  <div className="space-y-4">
-                    {(data?.courses ?? []).map((course) => {
-                      const enrollment = data?.enrollments.find((e) => e.courseId === course.id);
-                      return (
-                        <div
-                          key={course.id}
-                          className="rounded-xl border border-stone-200 bg-white p-6"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-4">
-                            <div>
-                              <p className="text-xs text-stone-500">
-                                {course.category} · {course.durationHours}h · Formador:{' '}
-                                {course.instructorName}
-                              </p>
-                              <h3 className="mt-1 text-lg font-semibold text-stone-950">
-                                {course.title}
-                              </h3>
-                              <p className="mt-1 text-sm text-stone-600">{course.description}</p>
-                            </div>
-                            {!enrollment ? (
-                              <button
-                                type="button"
-                                onClick={() => handleEnrollCourse(course.id)}
-                                className="rounded-lg bg-[#4C1D95] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B0764]"
-                              >
-                                Inscrever-me
-                              </button>
-                            ) : (
-                              <div className="text-right tabular-nums">
-                                <span className="font-mono text-sm font-bold text-[#4C1D95]">
-                                  {enrollment.progressPercent}%
-                                </span>
-                                <p className="text-xs text-stone-500">{enrollment.status}</p>
-                              </div>
-                            )}
-                          </div>
-
-                          {enrollment && (
-                            <div className="mt-4 space-y-2 border-t border-stone-100 pt-4">
-                              <p className="text-xs font-semibold text-stone-800">
-                                Módulos do Curso (marque os módulos concluídos para emitir o
-                                certificado):
-                              </p>
-                              {course.modulesJson.map((mod) => {
-                                const done = enrollment.completedModules?.includes(mod.id);
-                                return (
-                                  <label
-                                    key={mod.id}
-                                    className="flex items-start gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 cursor-pointer"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={done}
-                                      onChange={() => handleToggleModule(course.id, mod.id)}
-                                      className="mt-1"
-                                    />
-                                    <div>
-                                      <p className="text-sm font-medium text-stone-900">
-                                        {mod.title} ({mod.duration})
-                                      </p>
-                                      <p className="text-xs text-stone-600">{mod.summary}</p>
-                                    </div>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
                 {/* DOCUMENTOS */}
                 {tab === 'documents' && (
                   <div className="rounded-xl border border-stone-200 bg-white p-6">
@@ -773,55 +667,6 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
-
-                {/* CERTIFICADOS */}
-                {tab === 'certificates' && (
-                  <div className="rounded-xl border border-stone-200 bg-white p-6">
-                    <h2 className="text-xl font-semibold text-stone-950">Meus Certificados</h2>
-                    {completedCerts.length === 0 ? (
-                      <p className="mt-4 text-sm text-stone-600">
-                        Conclua 100% dos módulos de uma formação para gerar automaticamente o seu
-                        certificado digital.
-                      </p>
-                    ) : (
-                      <div className="mt-5 space-y-4">
-                        {completedCerts.map((cert) => {
-                          const course = data?.courses.find((c) => c.id === cert.courseId);
-                          return (
-                            <div
-                              key={cert.id}
-                              className="rounded-xl border border-purple-200 bg-[#FBF9F5] p-6"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-semibold text-[#4C1D95]">
-                                  CERTIFICADO DE CONCLUSÃO · ORERA
-                                </span>
-                                <span className="font-mono text-xs text-stone-600">
-                                  {cert.certificateCode}
-                                </span>
-                              </div>
-                              <h3 className="mt-3 text-xl font-bold text-stone-950">
-                                {course?.title}
-                              </h3>
-                              <p className="mt-2 text-sm text-stone-700">
-                                Conferido a <strong>{session.user.displayName}</strong> pela
-                                conclusão integral da formação ({course?.durationHours} horas).
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => window.print()}
-                                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#4C1D95] px-4 py-2 text-xs font-semibold text-white no-print"
-                              >
-                                <Printer className="h-3.5 w-3.5" />
-                                Imprimir Certificado
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -921,7 +766,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                         >
                           <option value="Melhoria">Melhoria na Plataforma</option>
                           <option value="Actividade">Nova Actividade Comunitária</option>
-                          <option value="Formação">Tema de Formação</option>
+                          <option value="Apoio Comunitário">Iniciativa de Apoio Comunitário</option>
                         </select>
                         <input
                           type="text"
@@ -1027,12 +872,12 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
                       <label className="flex items-center gap-2">
                         <input
                           type="checkbox"
-                          checked={prefs.trainingAlerts}
+                          checked={prefs.activityAlerts}
                           onChange={(e) =>
-                            setPrefs((p) => ({ ...p, trainingAlerts: e.target.checked }))
+                            setPrefs((p) => ({ ...p, activityAlerts: e.target.checked }))
                           }
                         />
-                        <span>Alertas de novas formações disponíveis</span>
+                        <span>Alertas de actividades e comunicados comunitários</span>
                       </label>
                     </div>
                     <button

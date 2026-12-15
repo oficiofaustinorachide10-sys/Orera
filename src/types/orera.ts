@@ -3,7 +3,6 @@ export type AppRole =
   | 'membro'
   | 'voluntario'
   | 'coordenador'
-  | 'formador'
   | 'parceiro'
   | 'editor'
   | 'administrador'
@@ -143,29 +142,6 @@ export interface AnnouncementItem {
   createdAt: string;
 }
 
-export interface CourseItem {
-  id: number;
-  title: string;
-  description: string;
-  instructorName: string;
-  durationHours: number;
-  category: string;
-  modulesJson: Array<{ id: string; title: string; duration: string; summary: string }>;
-  status: string;
-  isDemo: boolean;
-}
-
-export interface CourseEnrollment {
-  id: number;
-  courseId: number;
-  userId: number;
-  progressPercent: number;
-  completedModules: string[];
-  status: string;
-  certificateCode: string | null;
-  issuedAt: string | null;
-}
-
 export interface UserProfile {
   id: number;
   uid: string;
@@ -183,7 +159,7 @@ export interface UserProfile {
   notificationPrefs: {
     emailAlerts: boolean;
     eventAlerts: boolean;
-    trainingAlerts: boolean;
+    activityAlerts: boolean;
   } | null;
   createdAt: string;
 }

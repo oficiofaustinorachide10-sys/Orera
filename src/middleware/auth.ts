@@ -12,7 +12,6 @@ export const ALL_ROLES = [
   'membro',
   'voluntario',
   'coordenador',
-  'formador',
   'parceiro',
   'editor',
   'administrador',
@@ -38,7 +37,7 @@ export interface DbUser {
   notificationPrefs: {
     emailAlerts: boolean;
     eventAlerts: boolean;
-    trainingAlerts: boolean;
+    activityAlerts: boolean;
   } | null;
   createdAt: Date;
   updatedAt: Date;

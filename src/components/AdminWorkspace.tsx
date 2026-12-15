@@ -50,7 +50,6 @@ interface AdminOverview {
     completedProjects: number;
     totalEvents: number;
     totalRegistrations: number;
-    totalCourses: number;
     totalNews: number;
     openSosCount: number;
     unreadContacts: number;
@@ -111,7 +110,6 @@ const ALL_RBAC_ROLES = [
   'membro',
   'voluntario',
   'coordenador',
-  'formador',
   'parceiro',
   'editor',
   'administrador',
@@ -168,7 +166,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [docVis, setDocVis] = useState('publico');
   const [docDesc, setDocDesc] = useState('');
 
-  // New event & course forms
+  // New event form
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState('');
   const [evTime, setEvTime] = useState('10:00');
@@ -179,11 +177,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     eventId: number;
     rows: Array<{ id: number; participantName: string; participantEmail: string; participantPhone: string | null }>;
   } | null>(null);
-
-  const [courseTitle, setCourseTitle] = useState('');
-  const [courseCat, setCourseCat] = useState('Capacitação');
-  const [courseHours, setCourseHours] = useState('8');
-  const [courseDesc, setCourseDesc] = useState('');
 
   // Institutional settings form
   const [settingsForm, setSettingsForm] = useState<OrganizationSettings | null>(publicData.settings);
@@ -413,25 +406,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     }
   };
 
-  const handleCreateCourse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await authFetch('/api/admin/courses', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: courseTitle,
-        category: courseCat,
-        durationHours: Number(courseHours) || 6,
-        description: courseDesc,
-      }),
-    });
-    if (res.ok) {
-      setCourseTitle('');
-      setCourseDesc('');
-      await loadAllAdmin();
-      showSuccess('Formação publicada na área de membros.');
-    }
-  };
-
   const handleDownloadCsv = async (type: string) => {
     const res = await authFetch(`/api/admin/reports/export?type=${encodeURIComponent(type)}`);
     if (!res.ok) return;
@@ -467,7 +441,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     { id: 'partners', label: 'Parceiros', icon: <Building2 className="h-4 w-4" /> },
     { id: 'projects', label: 'Projectos', icon: <FolderKanban className="h-4 w-4" /> },
     { id: 'content', label: 'Conteúdos', icon: <Newspaper className="h-4 w-4" /> },
-    { id: 'events', label: 'Eventos & Cursos', icon: <Calendar className="h-4 w-4" /> },
+    { id: 'events', label: 'Eventos', icon: <Calendar className="h-4 w-4" /> },
     { id: 'communications', label: 'Comunicações', icon: <MessageSquare className="h-4 w-4" /> },
     { id: 'reports', label: 'Relatórios', icon: <FileText className="h-4 w-4" /> },
     { id: 'rbac', label: 'Permissões RBAC', icon: <ShieldCheck className="h-4 w-4" /> },
@@ -599,7 +573,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     { label: 'Projectos Activos', val: overview.kpis.activeProjects },
                     { label: 'Projectos Concluídos', val: overview.kpis.completedProjects },
                     { label: 'Eventos & Inscrições', val: `${overview.kpis.totalEvents} / ${overview.kpis.totalRegistrations}` },
-                    { label: 'Formações & Notícias', val: `${overview.kpis.totalCourses} / ${overview.kpis.totalNews}` },
+                    { label: 'Notícias Publicadas', val: overview.kpis.totalNews },
                   ].map((kpi) => (
                     <div
                       key={kpi.label}
@@ -1148,7 +1122,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               </div>
             )}
 
-            {/* EVENTOS & FORMAÇÕES */}
+                {/* EVENTOS */}
             {tab === 'events' && (
               <div className="space-y-6">
                 <form
@@ -1245,51 +1219,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     </div>
                   )}
                 </div>
-
-                <form
-                  onSubmit={handleCreateCourse}
-                  className="rounded-xl border border-stone-200 bg-white p-6 space-y-3"
-                >
-                  <h2 className="text-lg font-semibold text-stone-950">Nova Formação</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <input
-                      type="text"
-                      required
-                      value={courseTitle}
-                      onChange={(e) => setCourseTitle(e.target.value)}
-                      placeholder="Nome do curso *"
-                      className="rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="text"
-                      value={courseCat}
-                      onChange={(e) => setCourseCat(e.target.value)}
-                      placeholder="Categoria"
-                      className="rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                    />
-                    <input
-                      type="number"
-                      value={courseHours}
-                      onChange={(e) => setCourseHours(e.target.value)}
-                      placeholder="Carga horária (h)"
-                      className="rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <textarea
-                    required
-                    rows={2}
-                    value={courseDesc}
-                    onChange={(e) => setCourseDesc(e.target.value)}
-                    placeholder="Descrição e objectivos da formação *"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#4C1D95] px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    Publicar Formação
-                  </button>
-                </form>
               </div>
             )}
 

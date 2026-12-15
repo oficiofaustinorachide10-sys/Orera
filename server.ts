@@ -10,8 +10,6 @@ import {
   announcements,
   auditLogs,
   contactMessages,
-  courseEnrollments,
-  courses,
   documents,
   eventRegistrations,
   events,
@@ -50,7 +48,6 @@ const MEMBER_CAPABLE_ROLES = [
   'membro',
   'voluntario',
   'coordenador',
-  'formador',
   'editor',
   'administrador',
   'superadministrador',
@@ -541,7 +538,7 @@ app.patch('/api/me/profile', requireAuth, async (req: AuthRequest, res) => {
         ? {
             emailAlerts: Boolean(prefs.emailAlerts),
             eventAlerts: Boolean(prefs.eventAlerts),
-            trainingAlerts: Boolean(prefs.trainingAlerts),
+            activityAlerts: Boolean(prefs.activityAlerts),
           }
         : user.notificationPrefs;
 
@@ -715,12 +712,6 @@ app.get('/api/member/dashboard', requireAuth, async (req: AuthRequest, res) => {
       .from(eventRegistrations)
       .where(eq(eventRegistrations.userId, user.id));
 
-    const courseRows = await db.select().from(courses).orderBy(desc(courses.createdAt));
-    const myEnrollments = await db
-      .select()
-      .from(courseEnrollments)
-      .where(eq(courseEnrollments.userId, user.id));
-
     const docRows = await db
       .select()
       .from(documents)
@@ -774,8 +765,6 @@ app.get('/api/member/dashboard', requireAuth, async (req: AuthRequest, res) => {
       activities: activityRows,
       events: eventRows,
       myEventRegistrations: myEventRegs,
-      courses: courseRows,
-      enrollments: myEnrollments,
       documents: docRows,
       notifications: myNotifications,
       messages: myMessages,
@@ -786,105 +775,6 @@ app.get('/api/member/dashboard', requireAuth, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Member dashboard error:', error);
     res.status(500).json({ error: 'Erro ao carregar a área de membros.' });
-  }
-});
-
-// Enroll and progress in courses
-app.post('/api/courses/:id/enroll', requireAuth, async (req: AuthRequest, res) => {
-  try {
-    const courseId = Number(req.params.id);
-    const user = req.dbUser!;
-
-    const [course] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
-    if (!course) {
-      res.status(404).json({ error: 'Formação não encontrada.' });
-      return;
-    }
-
-    const existing = await db
-      .select()
-      .from(courseEnrollments)
-      .where(and(eq(courseEnrollments.courseId, courseId), eq(courseEnrollments.userId, user.id)))
-      .limit(1);
-
-    if (existing.length > 0) {
-      res.json({ enrollment: existing[0], message: 'Já está inscrita nesta formação.' });
-      return;
-    }
-
-    const [created] = await db
-      .insert(courseEnrollments)
-      .values({
-        courseId,
-        userId: user.id,
-        progressPercent: 0,
-        completedModules: [],
-        status: 'Em curso',
-      })
-      .returning();
-
-    res.status(201).json({ enrollment: created, message: 'Inscrição na formação confirmada.' });
-  } catch (error) {
-    console.error('Course enroll error:', error);
-    res.status(500).json({ error: 'Erro ao inscrever-se na formação.' });
-  }
-});
-
-app.post('/api/courses/:id/toggle-module', requireAuth, async (req: AuthRequest, res) => {
-  try {
-    const courseId = Number(req.params.id);
-    const moduleId = sanitizeText(req.body?.moduleId, 50);
-    const user = req.dbUser!;
-
-    const [course] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
-    if (!course) {
-      res.status(404).json({ error: 'Formação não encontrada.' });
-      return;
-    }
-
-    const [enrollment] = await db
-      .select()
-      .from(courseEnrollments)
-      .where(and(eq(courseEnrollments.courseId, courseId), eq(courseEnrollments.userId, user.id)))
-      .limit(1);
-
-    if (!enrollment) {
-      res.status(404).json({ error: 'Inscrição nesta formação não encontrada.' });
-      return;
-    }
-
-    const currentSet = new Set(enrollment.completedModules ?? []);
-    if (currentSet.has(moduleId)) {
-      currentSet.delete(moduleId);
-    } else {
-      currentSet.add(moduleId);
-    }
-
-    const totalModules = Math.max(course.modulesJson.length, 1);
-    const completedList = Array.from(currentSet);
-    const progressPercent = Math.min(100, Math.round((completedList.length / totalModules) * 100));
-    const isCompleted = progressPercent >= 100;
-    const certificateCode =
-      isCompleted && !enrollment.certificateCode
-        ? `CERT-ORERA-${new Date().getFullYear()}-${user.id}-${course.id}`
-        : enrollment.certificateCode;
-
-    const [updated] = await db
-      .update(courseEnrollments)
-      .set({
-        completedModules: completedList,
-        progressPercent,
-        status: isCompleted ? 'Concluído' : 'Em curso',
-        certificateCode,
-        issuedAt: isCompleted ? enrollment.issuedAt ?? new Date() : null,
-      })
-      .where(eq(courseEnrollments.id, enrollment.id))
-      .returning();
-
-    res.json({ enrollment: updated });
-  } catch (error) {
-    console.error('Course progress error:', error);
-    res.status(500).json({ error: 'Erro ao atualizar progresso na formação.' });
   }
 });
 
@@ -1045,7 +935,6 @@ app.get(
       const [{ value: totalRegistrations }] = await db
         .select({ value: count() })
         .from(eventRegistrations);
-      const [{ value: totalCourses }] = await db.select({ value: count() }).from(courses);
       const [{ value: totalNews }] = await db
         .select({ value: count() })
         .from(news)
@@ -1091,7 +980,6 @@ app.get(
           completedProjects: Number(completedProjects),
           totalEvents: Number(totalEvents),
           totalRegistrations: Number(totalRegistrations),
-          totalCourses: Number(totalCourses),
           totalNews: Number(totalNews),
           openSosCount: Number(openSosCount),
           unreadContacts: Number(unreadContacts),
@@ -1737,64 +1625,7 @@ app.get(
   },
 );
 
-// Courses & Announcements & Documents & Gallery Admin
-app.post(
-  '/api/admin/courses',
-  requireAuth,
-  requireRole(['formador', ...ADMIN_ROLES, 'coordenador']),
-  async (req: AuthRequest, res) => {
-    try {
-      const title = sanitizeText(req.body?.title, 180);
-      const description = sanitizeText(req.body?.description, 2000);
-      const instructorName = sanitizeText(req.body?.instructorName, 120) || req.dbUser!.displayName;
-      const durationHours = Number(req.body?.durationHours) || 6;
-      const category = sanitizeText(req.body?.category, 80) || 'Capacitação';
-      const modulesRaw = Array.isArray(req.body?.modules) ? req.body.modules : [];
-      const modulesJson =
-        modulesRaw.length > 0
-          ? modulesRaw.map((m: { title?: string; duration?: string; summary?: string }, idx: number) => ({
-              id: `mod-${Date.now()}-${idx}`,
-              title: sanitizeText(m?.title, 160) || `Módulo ${idx + 1}`,
-              duration: sanitizeText(m?.duration, 30) || '2h',
-              summary: sanitizeText(m?.summary, 400) || 'Conteúdo formativo da ORERA.',
-            }))
-          : [
-              {
-                id: `mod-${Date.now()}-1`,
-                title: 'Introdução e Fundamentos',
-                duration: `${durationHours}h`,
-                summary: description,
-              },
-            ];
-
-      if (!title || !description) {
-        res.status(400).json({ error: 'Título e descrição da formação são obrigatórios.' });
-        return;
-      }
-
-      const [created] = await db
-        .insert(courses)
-        .values({
-          title,
-          description,
-          instructorName,
-          durationHours,
-          category,
-          modulesJson,
-          status: 'Ativo',
-          isDemo: false,
-        })
-        .returning();
-
-      await logAudit(req.dbUser!.email, req.dbUser!.role, 'CRIAR_CURSO', 'courses', created.id, title);
-      res.status(201).json({ course: created });
-    } catch (error) {
-      console.error('Create course error:', error);
-      res.status(500).json({ error: 'Erro ao criar curso.' });
-    }
-  },
-);
-
+// Announcements & Documents & Gallery Admin
 app.post(
   '/api/admin/announcements',
   requireAuth,

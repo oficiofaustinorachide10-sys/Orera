@@ -11,22 +11,11 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PartnerWorkspace } from './components/PartnerWorkspace';
 import { PublicPortal } from './components/PublicPortal';
 import { SOSModal } from './components/SOSModal';
+import { FALLBACK_PUBLIC_DATA } from './data/fallbackPublicData';
 import type { PublicBootstrapData, SessionData } from './types/orera';
 
-const EMPTY_PUBLIC_DATA: PublicBootstrapData = {
-  settings: null,
-  projects: [],
-  activities: [],
-  news: [],
-  events: [],
-  partners: [],
-  gallery: [],
-  documents: [],
-  announcements: [],
-};
-
 export default function App() {
-  const [publicData, setPublicData] = useState<PublicBootstrapData>(EMPTY_PUBLIC_DATA);
+  const [publicData, setPublicData] = useState<PublicBootstrapData>(FALLBACK_PUBLIC_DATA);
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [publicError, setPublicError] = useState<string | null>(null);
 
@@ -41,22 +30,25 @@ export default function App() {
   const fetchPublicBootstrap = useCallback(async () => {
     try {
       setPublicError(null);
-      const res = await fetch('/api/public/bootstrap');
-      if (!res.ok) {
-        throw new Error('Não foi possível carregar os dados institucionais.');
+      const res = await fetch('./api/public/bootstrap');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        // Static hosting fallback (e.g. GitHub Pages without Express backend)
+        setPublicData(FALLBACK_PUBLIC_DATA);
+        return;
       }
       const json = (await res.json()) as PublicBootstrapData;
       setPublicData(json);
-    } catch (err) {
-      console.error(err);
-      setPublicError('Erro ao ligar ao servidor da ORERA. Por favor tente novamente.');
+    } catch {
+      // Keep fallback data visible rather than blanking the page
+      setPublicData(FALLBACK_PUBLIC_DATA);
     } finally {
       setLoadingPublic(false);
     }
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (!auth.currentUser) {
+    if (!auth || !auth.currentUser) {
       setSession(null);
       return;
     }
@@ -88,6 +80,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!auth) return;
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         await refreshSession();

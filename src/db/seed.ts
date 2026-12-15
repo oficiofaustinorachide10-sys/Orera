@@ -3,7 +3,6 @@ import { db } from './index.ts';
 import {
   activities,
   announcements,
-  courses,
   documents,
   events,
   gallery,
@@ -39,9 +38,9 @@ async function runSeed(): Promise<void> {
         valuesText:
           'Confidencialidade e Acolhimento · Dignidade Humana · Sororidade e Inclusão · Transparência Institucional · Liderança Juvenil · Tolerância Zero à Violência',
         objectives:
-          '1. Prestar resposta rápida, escuta segura e encaminhamento em situações de violência baseada no género.\n2. Fortalecer a permanência escolar, a literacia digital e a formação profissional de raparigas.\n3. Capacitar coordenadoras comunitárias, voluntárias e parceiros locais na prevenção e proteção.',
+          '1. Prestar resposta rápida, escuta segura e encaminhamento em situações de violência baseada no género.\n2. Fortalecer a permanência escolar, o apoio psicossocial e a autonomia das raparigas.\n3. Mobilizar coordenadoras comunitárias, voluntárias e parceiros locais na prevenção e proteção.',
         orgStructure:
-          'Assembleia Geral · Direção Executiva · Conselho Fiscal · Coordenação de Proteção e Apoio · Coordenação de Projetos e Formação · Rede de Voluntárias e Núcleos Comunitários. (Estrutura editável pela administração)',
+          'Assembleia Geral · Direção Executiva · Conselho Fiscal · Coordenação de Proteção e Apoio · Coordenação de Projetos e Mobilização · Rede de Voluntárias e Núcleos Comunitários. (Estrutura editável pela administração)',
         leadershipJson: [
           {
             name: 'Coordenação Executiva (A confirmar pela administração)',
@@ -56,9 +55,9 @@ async function runSeed(): Promise<void> {
             isDemo: true,
           },
           {
-            name: 'Coordenação de Formação e Projetos (A confirmar pela administração)',
-            role: 'Programas e Capacitação',
-            bio: 'Gere os ciclos de formação, mentoria comunitária e parcerias institucionais.',
+            name: 'Coordenação de Projetos e Mobilização (A confirmar pela administração)',
+            role: 'Programas e Acção Comunitária',
+            bio: 'Gere as iniciativas comunitárias, acções de prevenção e parcerias institucionais.',
             isDemo: true,
           },
         ],
@@ -137,22 +136,22 @@ async function runSeed(): Promise<void> {
             isDemo: true,
           },
           {
-            title: 'Academia de Liderança e Literacia Digital (Demonstração)',
+            title: 'Rede de Mentoria Escolar e Empoderamento (Demonstração)',
             slug: 'academia-lideranca-digital-demo',
             category: 'Educação e Liderança',
             description:
-              'Registo de demonstração: programa formativo de mentoria escolar, oratória cívica e competências digitais para raparigas.',
+              'Registo de demonstração: programa de acompanhamento escolar, cidadania e apoio entre pares para raparigas.',
             objectives:
               'Fortalecer a autonomia educativa e a participação ativa de jovens mulheres em espaços de decisão.',
             location: 'Escolas Secundárias Parceiras (Demonstração)',
             targetAudience: 'Estudantes entre 14 e 24 anos',
-            responsibleName: 'Coordenação de Formação ORERA',
-            teamSummary: 'Formadoras certificadas e mentoras pares',
+            responsibleName: 'Coordenação de Projetos ORERA',
+            teamSummary: 'Coordenadoras de rede e mentoras comunitárias',
             status: 'Em execução',
             startDate: '2026-02-01',
             endDate: '2026-11-20',
-            indicators: 'Número de concluintes com certificado digital emitido.',
-            results: 'Módulos práticos estruturados na área privada de membros.',
+            indicators: 'Número de raparigas acompanhadas e sessões comunitárias realizadas.',
+            results: 'Núcleos de apoio escolar activos nas escolas parceiras.',
             imageUrl: '/src/assets/images/project_education_girls_1797338954458.jpg',
             partnerId: demoPartnerId,
             isDemo: true,
@@ -197,11 +196,11 @@ async function runSeed(): Promise<void> {
         },
         {
           projectId: firstProjectId,
-          title: 'Oficina de Segurança Digital e Prevenção ao Assédio (Demonstração)',
+          title: 'Sessão de Segurança Digital e Prevenção ao Assédio (Demonstração)',
           description:
-            'Capacitação prática para jovens sobre proteção de dados pessoais e resposta a violência online.',
+            'Sessão prática de sensibilização para jovens sobre proteção de dados pessoais e resposta a violência online.',
           activityDate: '2026-12-05',
-          location: 'Sala de Formação ORERA (Demonstração)',
+          location: 'Espaço Comunitário ORERA (Demonstração)',
           participantsCount: 28,
           status: 'Realizada',
           isDemo: true,
@@ -219,7 +218,7 @@ async function runSeed(): Promise<void> {
           excerpt:
             'Conteúdo ilustrativo de demonstração: novo ecossistema reúne pedidos de socorro sem registo prévio, gestão de membros, cartão digital e área de parceiros.',
           content:
-            'Este artigo demonstra o módulo de notícias do portal público da ORERA.\n\nA nova plataforma digital foi concebida para colocar a proteção contra a violência em primeiro lugar, oferecendo um canal de pedido de socorro imediato onde qualquer pessoa pode descrever a sua situação e deixar um número de contacto telefónico sem precisar de criar conta.\n\nAlém do portal público, membros aprovadas passam a dispor de cartão digital com código QR de verificação e acesso a cursos e documentos institucionais. A administração pode editar, publicar ou remover qualquer notícia diretamente pelo painel administrativo.',
+            'Este artigo demonstra o módulo de notícias do portal público da ORERA.\n\nA nova plataforma digital foi concebida para colocar a proteção contra a violência em primeiro lugar, oferecendo um canal de pedido de socorro imediato onde qualquer pessoa pode descrever a sua situação e deixar um número de contacto telefónico sem precisar de criar conta.\n\nAlém do portal público, membros aprovadas passam a dispor de cartão digital com código QR de verificação e acesso a documentos institucionais. A administração pode editar, publicar ou remover qualquer notícia diretamente pelo painel administrativo.',
           coverImage: '/src/assets/images/hero_orera_community_1797338954566.jpg',
           authorName: 'Redação Institucional ORERA (Demo)',
           publishedAt: '2026-12-10',
@@ -260,82 +259,16 @@ async function runSeed(): Promise<void> {
           isDemo: true,
         },
         {
-          title: 'Formação Inicial de Voluntárias de Escuta Segura (Demonstração)',
+          title: 'Encontro de Orientação de Voluntárias de Escuta Segura (Demonstração)',
           description:
-            'Sessão prática sobre protocolos de acolhimento humanizado, confidencialidade e proteção de menores.',
-          category: 'Formação',
+            'Sessão de alinhamento sobre protocolos de acolhimento humanizado, confidencialidade e proteção de menores.',
+          category: 'Voluntariado',
           eventDate: '2027-02-06',
           eventTime: '14:00',
           location: 'Centro ORERA / Online (Demonstração)',
           maxParticipants: 35,
           status: 'Publicado',
           imageUrl: '/src/assets/images/project_protection_support_1797338956726.jpg',
-          isDemo: true,
-        },
-      ]);
-    }
-
-    const [{ value: courseCount }] = await db.select({ value: count() }).from(courses);
-    if (courseCount === 0) {
-      await db.insert(courses).values([
-        {
-          title: 'Protocolo de Acolhimento e Proteção Contra Violência (Demonstração)',
-          description:
-            'Curso de capacitação interna para membros e voluntárias sobre primeira escuta, segurança e encaminhamento ético.',
-          instructorName: 'Coordenação de Proteção ORERA',
-          durationHours: 6,
-          category: 'Proteção Social',
-          modulesJson: [
-            {
-              id: 'm1',
-              title: 'Princípios de Escuta Sem Julgamento e Sigilo',
-              duration: '2h',
-              summary: 'Fundamentos do acolhimento humanizado e proteção da identidade da vítima.',
-            },
-            {
-              id: 'm2',
-              title: 'Avaliação de Risco Imediato e Contacto Telefónico Seguro',
-              duration: '2h',
-              summary: 'Como responder a pedidos de socorro garantindo a segurança física da denunciante.',
-            },
-            {
-              id: 'm3',
-              title: 'Encaminhamento Jurídico, Saúde e Proteção de Menores',
-              duration: '2h',
-              summary: 'Fluxos com instituições públicas, consentimento e registo seguro.',
-            },
-          ],
-          status: 'Ativo',
-          isDemo: true,
-        },
-        {
-          title: 'Liderança Jovem e Gestão de Projetos Comunitários (Demonstração)',
-          description:
-            'Capacitação prática para coordenadoras e membros na conceção, monitoria e relato de iniciativas sociais.',
-          instructorName: 'Equipa de Programas ORERA',
-          durationHours: 8,
-          category: 'Liderança e Gestão',
-          modulesJson: [
-            {
-              id: 'l1',
-              title: 'Diagnóstico Participativo na Comunidade',
-              duration: '2h 30m',
-              summary: 'Identificação de necessidades reais com raparigas e famílias locais.',
-            },
-            {
-              id: 'l2',
-              title: 'Objetivos, Indicadores e Execução Ética',
-              duration: '3h',
-              summary: 'Definição de metas mensuráveis e cronogramas realistas.',
-            },
-            {
-              id: 'l3',
-              title: 'Prestação de Contas e Relatórios a Parceiros',
-              duration: '2h 30m',
-              summary: 'Documentação de resultados com transparência e rigor.',
-            },
-          ],
-          status: 'Ativo',
           isDemo: true,
         },
       ]);
@@ -355,9 +288,9 @@ async function runSeed(): Promise<void> {
           isDemo: true,
         },
         {
-          title: 'Mentoria Escolar e Competências Digitais (Demonstração)',
+          title: 'Mentoria Escolar e Apoio Comunitário (Demonstração)',
           album: 'Educação',
-          category: 'Formação',
+          category: 'Educação',
           mediaType: 'image',
           mediaUrl: '/src/assets/images/project_education_girls_1797338954458.jpg',
           caption: 'Imagem ilustrativa de demonstração com consentimento verificado.',
