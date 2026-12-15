@@ -132,6 +132,36 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+// Public Supabase client configuration (read from build-time or runtime Secrets)
+app.get('/api/auth/config', (_req, res) => {
+  const rawUrl = (process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'] || '').trim();
+  const anonKey = (
+    process.env['SUPABASE_ANON_KEY'] ||
+    process.env['VITE_SUPABASE_ANON_KEY'] ||
+    ''
+  ).trim();
+
+  if (!rawUrl || !anonKey) {
+    res.json({ configured: false, supabaseUrl: null, supabaseAnonKey: null });
+    return;
+  }
+
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') {
+      res.json({ configured: false, supabaseUrl: null, supabaseAnonKey: null });
+      return;
+    }
+    res.json({
+      configured: true,
+      supabaseUrl: parsed.origin,
+      supabaseAnonKey: anonKey,
+    });
+  } catch {
+    res.json({ configured: false, supabaseUrl: null, supabaseAnonKey: null });
+  }
+});
+
 type PublicationEntityType = 'news' | 'project' | 'event';
 
 async function publicationExists(entityType: PublicationEntityType, entityId: number): Promise<boolean> {

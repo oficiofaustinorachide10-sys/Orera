@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   authFetch,
+  ensureAuthInitialized,
   formatGoogleAuthError,
   getDirectGoogleAuthUrl,
   hasActiveAuthSession,
@@ -50,6 +51,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [partnerDesc, setPartnerDesc] = useState('');
   const [website, setWebsite] = useState('');
   const [contactPhone, setContactPhone] = useState('');
+
+  useEffect(() => {
+    if (isOpen && !session) {
+      void ensureAuthInitialized();
+    }
+  }, [isOpen, session]);
 
   useEffect(() => {
     if (session) {

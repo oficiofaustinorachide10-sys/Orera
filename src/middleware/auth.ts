@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { eq } from 'drizzle-orm';
-import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 
@@ -49,7 +48,7 @@ export interface VerifiedIdentity {
   emailVerified: boolean;
   displayName: string;
   avatarUrl: string | null;
-  provider: 'supabase' | 'firebase';
+  provider: 'supabase';
 }
 
 export interface AuthRequest extends Request {
@@ -160,30 +159,7 @@ async function verifySupabaseToken(token: string): Promise<VerifiedIdentity | nu
 }
 
 async function verifyBearerToken(token: string): Promise<VerifiedIdentity | null> {
-  const supaIdentity = await verifySupabaseToken(token);
-  if (supaIdentity) {
-    return supaIdentity;
-  }
-
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const email = (decoded.email ?? '').trim().toLowerCase();
-    const displayName =
-      (typeof decoded.name === 'string' && decoded.name.trim()) ||
-      email.split('@')[0] ||
-      'Utilizador ORERA';
-    const avatarUrl = typeof decoded.picture === 'string' ? decoded.picture : null;
-    return {
-      uid: decoded.uid,
-      email,
-      emailVerified: Boolean(decoded.email_verified),
-      displayName,
-      avatarUrl,
-      provider: 'firebase',
-    };
-  } catch {
-    return null;
-  }
+  return verifySupabaseToken(token);
 }
 
 export async function syncAuthenticatedUser(identity: VerifiedIdentity): Promise<DbUser> {

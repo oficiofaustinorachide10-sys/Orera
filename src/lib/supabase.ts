@@ -1,16 +1,16 @@
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey =
+const buildUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
+const buildAnonKey =
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
-
 let client: SupabaseClient | null = null;
+let runtimeInitPromise: Promise<SupabaseClient | null> | null = null;
 
-if (isSupabaseConfigured) {
+function createSupabaseInstance(url: string, anonKey: string): SupabaseClient | null {
+  if (!url || !anonKey) return null;
   try {
-    client = createClient(supabaseUrl, supabaseAnonKey, {
+    return createClient(url, anonKey, {
       auth: {
         autoRefreshToken: true,
         persistSession: true,
@@ -19,13 +19,53 @@ if (isSupabaseConfigured) {
     });
   } catch (err) {
     console.warn('Supabase initialization failed:', err);
-    client = null;
+    return null;
   }
 }
 
-export const supabase = client;
+if (buildUrl && buildAnonKey) {
+  client = createSupabaseInstance(buildUrl, buildAnonKey);
+}
 
-function isInIframe(): boolean {
+export function getSupabaseClient(): SupabaseClient | null {
+  return client;
+}
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(client);
+}
+
+export async function ensureSupabaseClient(): Promise<SupabaseClient | null> {
+  if (client) return client;
+  if (runtimeInitPromise) return runtimeInitPromise;
+
+  runtimeInitPromise = (async () => {
+    try {
+      const res = await fetch('./api/auth/config');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        return null;
+      }
+      const data = (await res.json()) as {
+        configured?: boolean;
+        supabaseUrl?: string | null;
+        supabaseAnonKey?: string | null;
+      };
+      if (data.configured && data.supabaseUrl && data.supabaseAnonKey) {
+        client = createSupabaseInstance(data.supabaseUrl, data.supabaseAnonKey);
+      }
+      return client;
+    } catch {
+      return null;
+    } finally {
+      runtimeInitPromise = null;
+    }
+  })();
+
+  return runtimeInitPromise;
+}
+
+export function isInIframe(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     return window.self !== window.top;
@@ -40,10 +80,13 @@ export type SupabaseGoogleSignInResult =
   | { status: 'needs-new-tab'; redirectUrl: string };
 
 export async function signInWithGoogleSupabase(): Promise<SupabaseGoogleSignInResult> {
-  if (!supabase) {
-    throw new Error(
-      'Supabase Auth não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente.',
-    );
+  const sb = client ?? (await ensureSupabaseClient());
+  if (!sb) {
+    const err = new Error(
+      'Supabase Auth ainda não está configurado neste ambiente. Configure SUPABASE_URL / VITE_SUPABASE_URL e SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY.',
+    ) as Error & { code?: string };
+    err.code = 'supabase/not-configured';
+    throw err;
   }
 
   const existing = await getSupabaseSession();
@@ -52,13 +95,13 @@ export async function signInWithGoogleSupabase(): Promise<SupabaseGoogleSignInRe
   }
 
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
-  const inIframe = isInIframe();
+  const embedded = isInIframe();
 
-  const { data, error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo,
-      skipBrowserRedirect: inIframe,
+      skipBrowserRedirect: embedded,
       queryParams: {
         access_type: 'offline',
         prompt: 'select_account',
@@ -70,7 +113,7 @@ export async function signInWithGoogleSupabase(): Promise<SupabaseGoogleSignInRe
     throw error;
   }
 
-  if (inIframe && data?.url) {
+  if (embedded && data?.url) {
     return { status: 'needs-new-tab', redirectUrl: data.url };
   }
 
@@ -78,8 +121,9 @@ export async function signInWithGoogleSupabase(): Promise<SupabaseGoogleSignInRe
 }
 
 export async function getSupabaseSession(): Promise<Session | null> {
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
+  const sb = client ?? (await ensureSupabaseClient());
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
   return data.session ?? null;
 }
 
@@ -89,6 +133,7 @@ export async function getSupabaseAccessToken(): Promise<string | null> {
 }
 
 export async function signOutSupabase(): Promise<void> {
-  if (!supabase) return;
-  await supabase.auth.signOut();
+  const sb = client ?? (await ensureSupabaseClient());
+  if (!sb) return;
+  await sb.auth.signOut();
 }
