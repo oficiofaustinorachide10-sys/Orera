@@ -12,13 +12,13 @@ export const OreraLogo: React.FC<OreraLogoProps> = ({ variant = 'header', classN
   if (variant === 'header') {
     return (
       <div
-        className={`relative h-11 w-[132px] sm:h-12 sm:w-[152px] shrink-0 overflow-hidden rounded-lg border border-stone-200/80 bg-white ${className}`}
+        className={`relative h-12 w-[78px] sm:h-14 sm:w-[92px] shrink-0 overflow-hidden rounded-xl border border-purple-100 bg-white shadow-xs ${className}`}
       >
         <img
           src={OFFICIAL_LOGO_SRC}
           alt="Associação Rede de Raparigas em Acção — ORERA"
           referrerPolicy="no-referrer"
-          className="h-full w-full scale-[1.06] object-cover object-center"
+          className="h-full w-full scale-[1.03] object-cover object-center"
         />
       </div>
     );
@@ -27,13 +27,13 @@ export const OreraLogo: React.FC<OreraLogoProps> = ({ variant = 'header', classN
   if (variant === 'footer') {
     return (
       <div
-        className={`relative aspect-[16/9] w-64 sm:w-72 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ${className}`}
+        className={`relative aspect-[3/2] w-60 sm:w-64 overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-sm ${className}`}
       >
         <img
           src={OFFICIAL_LOGO_SRC}
           alt="Logótipo Oficial — Associação Rede de Raparigas em Acção (ORERA)"
           referrerPolicy="no-referrer"
-          className="h-full w-full scale-[1.04] object-cover object-center"
+          className="h-full w-full scale-[1.02] object-cover object-center"
         />
       </div>
     );
@@ -41,13 +41,13 @@ export const OreraLogo: React.FC<OreraLogoProps> = ({ variant = 'header', classN
 
   return (
     <div
-      className={`relative aspect-[16/9] w-full max-w-md overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ${className}`}
+      className={`relative aspect-[3/2] w-full max-w-md overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-sm ${className}`}
     >
       <img
         src={OFFICIAL_LOGO_SRC}
         alt="Logótipo Oficial — Associação Rede de Raparigas em Acção (ORERA)"
         referrerPolicy="no-referrer"
-        className="h-full w-full scale-[1.03] object-cover object-center"
+        className="h-full w-full scale-[1.02] object-cover object-center"
       />
     </div>
   );

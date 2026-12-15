@@ -31,8 +31,11 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="border-t border-stone-200 bg-white text-stone-700 no-print">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="relative overflow-hidden border-t border-purple-100 bg-white text-stone-700 no-print">
+      {/* Subtle Top Purple Curved Wave Accent */}
+      <div className="h-2 w-full bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#4C1D95]" />
+
+      <div className="mx-auto max-w-[1380px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand & Official Logo */}
           <div className="space-y-4 lg:col-span-1">
@@ -43,15 +46,15 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          {/* Portal Público */}
+          {/* Portal Institucional */}
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">Portal Institucional</h3>
+            <h3 className="font-serif text-base font-bold text-[#2E1065]">Portal Institucional</h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <button
                   type="button"
                   onClick={() => go('about')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Sobre Nós e Missão
                 </button>
@@ -60,7 +63,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('projects')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Projectos e Resultados
                 </button>
@@ -69,7 +72,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('news')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Notícias e Comunicados
                 </button>
@@ -78,7 +81,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('events')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Calendário de Eventos
                 </button>
@@ -87,7 +90,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('gallery')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Galeria Multimédia
                 </button>
@@ -95,9 +98,9 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Ambientes & Apoio */}
+          {/* Participação e Apoio */}
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">Participação e Apoio</h3>
+            <h3 className="font-serif text-base font-bold text-[#2E1065]">Participação e Apoio</h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <button
@@ -113,7 +116,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Área de Membros e Cartão Digital
                 </button>
@@ -122,7 +125,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('partners')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Parceiros Institucionais
                 </button>
@@ -131,7 +134,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <button
                   type="button"
                   onClick={() => go('contact')}
-                  className="hover:text-[#4C1D95] transition-colors"
+                  className="hover:text-[#5B21B6] transition-colors"
                 >
                   Contactos e Documentos Públicos
                 </button>
@@ -141,27 +144,29 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Contactos */}
           <div>
-            <h3 className="text-sm font-semibold text-stone-900">Contactos Institucionais</h3>
+            <h3 className="font-serif text-base font-bold text-[#2E1065]">
+              Contactos Institucionais
+            </h3>
             <ul className="mt-4 space-y-3 text-sm text-stone-600">
               <li className="flex items-start gap-2.5">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#4C1D95]" aria-hidden="true" />
-                <a href={`mailto:${email}`} className="break-all hover:text-[#4C1D95]">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#5B21B6]" aria-hidden="true" />
+                <a href={`mailto:${email}`} className="break-all hover:text-[#5B21B6]">
                   {email}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#4C1D95]" aria-hidden="true" />
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#5B21B6]" aria-hidden="true" />
                 <span>{phone}</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#4C1D95]" aria-hidden="true" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5B21B6]" aria-hidden="true" />
                 <span>{address}</span>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-stone-200 pt-6 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-3 border-t border-purple-100 pt-6 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {new Date().getFullYear()} Associação Rede de Raparigas em Acção (ORERA). Todos os
             direitos reservados.

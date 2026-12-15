@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
+import { Search, X } from 'lucide-react';
 import { auth, authFetch } from './lib/firebase';
 import { AdminWorkspace } from './components/AdminWorkspace';
 import { AuthModal } from './components/AuthModal';
@@ -25,6 +26,8 @@ export default function App() {
 
   const [sosOpen, setSosOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
 
   const fetchPublicBootstrap = useCallback(async () => {
@@ -92,8 +95,35 @@ export default function App() {
     return () => unsub();
   }, [refreshSession]);
 
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const items: Array<{ kind: string; title: string; page: PublicPage }> = [];
+    for (const p of publicData.projects) {
+      if (p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)) {
+        items.push({ kind: 'Projecto', title: p.title, page: 'projects' });
+      }
+    }
+    for (const n of publicData.news) {
+      if (n.title.toLowerCase().includes(q) || n.excerpt.toLowerCase().includes(q)) {
+        items.push({ kind: 'Notícia', title: n.title, page: 'news' });
+      }
+    }
+    for (const ev of publicData.events) {
+      if (ev.title.toLowerCase().includes(q) || ev.description.toLowerCase().includes(q)) {
+        items.push({ kind: 'Evento', title: ev.title, page: 'events' });
+      }
+    }
+    for (const pt of publicData.partners) {
+      if (pt.organizationName.toLowerCase().includes(q) || pt.sector.toLowerCase().includes(q)) {
+        items.push({ kind: 'Parceiro', title: pt.organizationName, page: 'partners' });
+      }
+    }
+    return items.slice(0, 8);
+  }, [publicData, searchQuery]);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF9F5] text-[#1C1917]">
+    <div className="min-h-screen flex flex-col bg-white text-[#1C1917]">
       <Header
         activeArea={activeArea}
         activePublicPage={activePublicPage}
@@ -102,17 +132,18 @@ export default function App() {
         onSelectArea={setActiveArea}
         onOpenSOS={() => setSosOpen(true)}
         onOpenAuth={() => setAuthOpen(true)}
+        onOpenSearch={() => setSearchOpen(true)}
       />
 
       <div className="flex-1">
         {publicError && activeArea === 'public' && (
-          <div className="pt-20 px-4 max-w-3xl mx-auto">
+          <div className="pt-24 px-4 max-w-3xl mx-auto">
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 flex items-center justify-between gap-4">
               <span>{publicError}</span>
               <button
                 type="button"
                 onClick={fetchPublicBootstrap}
-                className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-full bg-red-700 px-3 py-1.5 text-xs font-semibold text-white"
               >
                 Tentar novamente
               </button>
@@ -124,11 +155,11 @@ export default function App() {
           <>
             {loadingPublic && !publicData.settings ? (
               <div className="pt-24 mx-auto max-w-7xl px-4 py-12 space-y-6">
-                <div className="h-64 rounded-2xl bg-stone-200/70 animate-pulse" />
+                <div className="h-64 rounded-2xl bg-purple-100/60 animate-pulse" />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="h-40 rounded-xl bg-stone-200/70 animate-pulse" />
-                  <div className="h-40 rounded-xl bg-stone-200/70 animate-pulse" />
-                  <div className="h-40 rounded-xl bg-stone-200/70 animate-pulse" />
+                  <div className="h-40 rounded-xl bg-purple-100/60 animate-pulse" />
+                  <div className="h-40 rounded-xl bg-purple-100/60 animate-pulse" />
+                  <div className="h-40 rounded-xl bg-purple-100/60 animate-pulse" />
                 </div>
               </div>
             ) : (
@@ -191,6 +222,68 @@ export default function App() {
         onClose={() => setAuthOpen(false)}
         onSessionRefresh={refreshSession}
       />
+
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#1E103C]/60 p-4 pt-24"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pesquisar na plataforma ORERA"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl border border-purple-100">
+            <div className="flex items-center gap-2 border-b border-purple-100 pb-3">
+              <Search className="h-4 w-4 text-[#5B21B6]" aria-hidden="true" />
+              <input
+                type="search"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Pesquisar projectos, notícias, eventos ou parceiros..."
+                className="flex-1 text-sm text-stone-900 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                className="rounded-full p-1 text-stone-500 hover:bg-purple-50"
+                aria-label="Fechar pesquisa"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 max-h-72 overflow-y-auto divide-y divide-purple-50">
+              {!searchQuery.trim() ? (
+                <p className="py-4 text-xs text-stone-500">
+                  Escreva uma palavra-chave para pesquisar na plataforma.
+                </p>
+              ) : searchResults.length === 0 ? (
+                <p className="py-4 text-xs text-stone-500">
+                  Sem resultados para &ldquo;{searchQuery}&rdquo;.
+                </p>
+              ) : (
+                searchResults.map((res, idx) => (
+                  <button
+                    key={`${res.kind}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setActiveArea('public');
+                      setActivePublicPage(res.page);
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="flex w-full items-center justify-between py-2.5 text-left hover:bg-purple-50/70 px-2 rounded-lg"
+                  >
+                    <span className="text-sm font-medium text-[#2E1065]">{res.title}</span>
+                    <span className="text-[11px] font-bold text-[#5B21B6] ml-3 shrink-0">
+                      {res.kind}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {verifyToken && (
         <CardVerifyView
