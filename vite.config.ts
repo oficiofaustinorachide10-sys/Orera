@@ -7,15 +7,21 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: './',
+    base: '/Orera/',
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
-          id: './',
+          id: '/Orera/',
           name: 'ORERA — Associação Rede de Raparigas em Acção',
           short_name: 'ORERA',
           description:
@@ -23,8 +29,8 @@ export default defineConfig(() => {
           theme_color: '#4C1D95',
           background_color: '#FBF9F5',
           display: 'standalone',
-          start_url: './',
-          scope: './',
+          start_url: '/Orera/',
+          scope: '/Orera/',
           icons: [
             {
               src: 'pwa-192x192.png',

@@ -223,7 +223,7 @@ export const MemberWorkspace: React.FC<MemberWorkspaceProps> = ({
     session.user.role,
   );
   const verifyUrl = session.card
-    ? `${window.location.origin}/#verificar/${session.card.verificationToken}`
+    ? `${window.location.origin}${window.location.pathname}#verificar/${session.card.verificationToken}`
     : '';
 
   return (

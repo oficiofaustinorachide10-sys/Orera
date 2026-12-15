@@ -185,7 +185,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   };
 
   const handleShareArticle = async (article: NewsItem) => {
-    const shareUrl = `${window.location.origin}/#noticia-${article.slug}`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}#noticia-${article.slug}`;
     try {
       if (navigator.share) {
         await navigator.share({
